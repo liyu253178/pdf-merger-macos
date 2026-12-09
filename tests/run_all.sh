@@ -29,6 +29,9 @@ if [[ ! -x "$PY" ]]; then
 fi
 
 export QT_QPA_PLATFORM=offscreen
+# 断言里有中文文案（报错/进度/侧栏信息），把界面语言钉在中文，
+# 否则测试结果会随运行机器的系统语言变化
+export PDF_TOOLBOX_LANG=zh
 cd "$PROJ"
 
 status=0
