@@ -29,6 +29,7 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from ..i18n import t
 from .fonts import FontOption, default_font, discover_fonts
 from .pdf_io import save_pdf
 
@@ -37,7 +38,7 @@ DEFAULT_FONT_SIZE = 30.0
 DEFAULT_OPACITY = 0.18
 DEFAULT_LINE_SPACING = 1.4
 DEFAULT_COLOR = (0.35, 0.35, 0.40)   # 中性灰，压住彩色文档也不抢眼
-DEFAULT_TEXT = "机密文件 请勿外传"
+DEFAULT_TEXT = t("机密文件 请勿外传")
 
 
 @dataclass
@@ -53,7 +54,7 @@ class WatermarkConfig:
     line_spacing: float = DEFAULT_LINE_SPACING
     tile_cols: int = 2          # 横向平铺个数；1 表示只放一个
     tile_rows: int = 3          # 纵向平铺个数
-    pages: str = "全部"          # "全部" 或 "1-3,5" 形式
+    pages: str = t("全部")          # "全部" 或 "1-3,5" 形式
 
     def lines(self) -> list[str]:
         """按行拆分，忽略空行两侧空白，但保留中间的空行。"""
@@ -69,7 +70,8 @@ class WatermarkConfig:
 def parse_page_spec(spec: str, total: int) -> list[int]:
     """把 "1-3,5" 解析成 0 基页号列表；"全部"/空 表示所有页。"""
     spec = (spec or "").strip()
-    if not spec or spec in {"全部", "所有", "all", "*"}:
+    # 两种语言的关键词都认：界面语言切换后，用户手输的另一种语言也要能解析
+    if not spec or spec in {"全部", "所有", "all", "All", "*"}:
         return list(range(total))
 
     pages: list[int] = []
@@ -159,7 +161,7 @@ class Watermarker:
         cfg = self.cfg
         lines = cfg.lines()
         if not lines:
-            raise ValueError("水印文字不能为空。")
+            raise ValueError(t("水印文字不能为空。"))
 
         option = cfg.resolved_font()
         # Font() 同样必须带 fontname，否则中文会静默丢失
@@ -176,7 +178,7 @@ class Watermarker:
             for pivot in self._tile_pivots(page.rect):
                 self._draw_block(page, font, lines, pivot, line_h)
             if progress:
-                progress(done, len(targets), f"已加印 {done} / {len(targets)} 页")
+                progress(done, len(targets), t('已加印 {} / {} 页').format(done, len(targets)))
         return len(targets)
 
     # ---------- 便捷入口 ----------

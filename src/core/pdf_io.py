@@ -11,6 +11,7 @@
 """
 
 from __future__ import annotations
+from ..i18n import t
 
 import os
 
@@ -53,14 +54,13 @@ def open_pdf(path: str) -> pymupdf.Document:
     try:
         doc = pymupdf.open(path)
     except Exception as exc:
-        raise ValueError(f"无法打开文件：{os.path.basename(path)}\n{exc}") from exc
+        raise ValueError(t('无法打开文件：{}\n{}').format(os.path.basename(path), exc)) from exc
     finally:
         pymupdf.TOOLS.mupdf_display_errors(display)
 
     if doc.needs_pass:
         doc.close()
         raise ValueError(
-            f"无法处理已加密的 PDF：{os.path.basename(path)}\n"
-            "请先用密码解除保护，再重新添加。"
+            t('无法处理已加密的 PDF：{}\n请先用密码解除保护，再重新添加。').format(os.path.basename(path))
         )
     return doc

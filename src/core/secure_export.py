@@ -44,6 +44,7 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from ..i18n import t
 from .pdf_io import open_pdf, save_pdf
 from .watermark import WatermarkConfig, Watermarker
 
@@ -70,14 +71,15 @@ class Quality:
     jpeg_quality: int = JPEG_QUALITY
 
     def describe(self) -> str:
-        return f"{self.label}（{self.dpi} dpi，{'无损 PNG' if self.lossless else 'JPEG'}）"
+        fmt = t("无损 PNG") if self.lossless else "JPEG"
+        return t("{}（{} dpi，{}）").format(self.label, self.dpi, fmt)
 
 
 QUALITIES: tuple[Quality, ...] = (
-    Quality("standard", "标准", 200),
-    Quality("high", "高清", 300),
-    Quality("lossless", "无损", 300, lossless=True),
-    Quality("ultra", "超清", 400),
+    Quality("standard", t("标准"), 200),
+    Quality("high", t("高清"), 300),
+    Quality("lossless", t("无损"), 300, lossless=True),
+    Quality("ultra", t("超清"), 400),
 )
 # 默认走无损：文字与线条是 PNG 的主场，实测比 JPEG 更小也更锐利。
 # 照片型页面会被 LOSSLESS_MAX_BYTES 自动挡回 JPEG，不会失控。
@@ -123,13 +125,13 @@ def export_secure(source: str, output: str, config: WatermarkConfig,
     try:
         # 第 1 步：加水印 → 临时 PDF（占 0-25%）
         watermarked = os.path.join(tmpdir, "watermarked.pdf")
-        report(0, "正在加印水印…")
+        report(0, t("正在加印水印…"))
         doc = pymupdf.open(source)
         try:
             Watermarker(config).apply(
                 doc,
                 progress=lambda done, total, _t: report(
-                    25 * done / max(total, 1), f"正在加印水印 {done}/{total} 页"
+                    25 * done / max(total, 1), t('正在加印水印 {}/{} 页').format(done, total)
                 ),
             )
             save_pdf(doc, watermarked)
@@ -137,22 +139,22 @@ def export_secure(source: str, output: str, config: WatermarkConfig,
             doc.close()
 
         # 第 2 步：逐页拆分成图片（占 25-80%）
-        report(25, "正在渲染页面…")
+        report(25, t("正在渲染页面…"))
         wm_doc = pymupdf.open(watermarked)
         try:
             items, fell_back = _render_pages(
                 wm_doc, tmpdir, dpi, lossless=lossless, jpeg_quality=jpeg_quality,
                 on_page=lambda done, total: report(
-                    25 + 55 * done / max(total, 1), f"正在渲染 {done}/{total} 页"
+                    25 + 55 * done / max(total, 1), t('正在渲染 {}/{} 页').format(done, total)
                 ),
             )
         finally:
             wm_doc.close()
 
         # 第 3 步：按原顺序合回 PDF（占 80-100%）
-        report(80, "正在合成图片 PDF…")
+        report(80, t("正在合成图片 PDF…"))
         pages = _build_image_pdf(items, output)
-        report(100, "完成")
+        report(100, t("完成"))
         return {
             "pages": pages,
             "bytes": os.path.getsize(output),

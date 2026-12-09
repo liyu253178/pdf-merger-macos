@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 import pymupdf
 
+from ..i18n import t
 from .pdf_io import open_pdf, save_pdf
 from .watermark import parse_page_spec
 
@@ -48,7 +49,7 @@ class PageRef:
     page_index: int = 0
     kind: str = "original"       # original / pdf / image / blank
     rotation: int = 0            # 用户额外旋转，90 的整数倍
-    badge: str = "原件"
+    badge: str = t("原件")
     source_label: str = ""
     paper: str = "A4"
     orientation: str = "纵向"
@@ -96,7 +97,7 @@ class PageModel:
         label = os.path.basename(path)
         self.refs = [
             PageRef(source=path, page_index=i, kind="original",
-                    badge="原件", source_label=label)
+                    badge=t("原件"), source_label=label)
             for i in range(doc.page_count)
         ]
         self._saved_snapshot = self.snapshot()
@@ -108,7 +109,7 @@ class PageModel:
         if doc is not None:
             return doc
         if is_image(path):
-            raise ValueError("图片不是 PDF，不能按页读取")
+            raise ValueError(t("图片不是 PDF，不能按页读取"))
         doc = open_pdf(path)
         self._docs[path] = doc
         return doc
@@ -152,8 +153,8 @@ class PageModel:
 
     def source_label(self, ref: PageRef) -> str:
         if ref.kind == "blank":
-            return "空白页"
-        return os.path.basename(ref.source) or "页面"
+            return t("空白页")
+        return os.path.basename(ref.source) or t("页面")
 
     # ---------- 撤销 ----------
 
@@ -242,10 +243,10 @@ class PageModel:
         self._commit()
         return sorted(inserted)
 
-    def insert_pdf(self, path: str, at: int, pages: str = "全部") -> list[int]:
+    def insert_pdf(self, path: str, at: int, pages: str = t("全部")) -> list[int]:
         doc = open_pdf(path)
         if doc.page_count == 0:
-            raise ValueError(f"「{os.path.basename(path)}」没有页面。")
+            raise ValueError(t('「{}」没有页面。').format(os.path.basename(path)))
         picked = parse_page_spec(pages, doc.page_count)
         self._docs[path] = doc
         self._begin()
@@ -254,7 +255,7 @@ class PageModel:
         added = []
         for pno in picked:
             self.refs.insert(at + len(added), PageRef(
-                source=path, page_index=pno, kind="pdf", badge="PDF 插入",
+                source=path, page_index=pno, kind="pdf", badge=t("PDF 插入"),
                 source_label=label,
             ))
             added.append(at + len(added))
@@ -264,10 +265,10 @@ class PageModel:
     def insert_image(self, path: str, at: int, paper: str = "A4",
                      orientation: str = "纵向") -> int:
         if not is_image(path):
-            raise ValueError("请选择 PNG / JPEG / TIFF 等图片文件。")
+            raise ValueError(t("请选择 PNG / JPEG / TIFF 等图片文件。"))
         self._begin()
         at = max(0, min(at, self.count))
-        ref = PageRef(source=path, kind="image", badge="图片",
+        ref = PageRef(source=path, kind="image", badge=t("图片"),
                       source_label=os.path.basename(path),
                       paper=paper, orientation=orientation)
         self.refs.insert(at, ref)
@@ -281,8 +282,8 @@ class PageModel:
         added = []
         for i in range(max(1, count)):
             self.refs.insert(at + i, PageRef(
-                source="", kind="blank", badge="空白",
-                source_label="空白页", paper=paper, orientation=orientation,
+                source="", kind="blank", badge=t("空白"),
+                source_label=t("空白页"), paper=paper, orientation=orientation,
             ))
             added.append(at + i)
         self._commit()
@@ -329,7 +330,7 @@ class PageModel:
 
     def export(self, output: str) -> int:
         if not self.refs:
-            raise ValueError("至少保留一页后才能导出。")
+            raise ValueError(t("至少保留一页后才能导出。"))
         out = pymupdf.open()
         try:
             for ref in self.refs:

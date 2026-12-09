@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import pymupdf
 
+from ..i18n import t
 from .pdf_io import save_pdf
 
 # 图片格式需先转成 PDF 才能被 show_pdf_page 引用（该 API 要求源必须是 PDF）
@@ -48,18 +49,18 @@ def expand_units(paths: list[str]) -> list[tuple[str, int]]:
         try:
             doc = pymupdf.open(path)
         except Exception as exc:
-            errors.append(f"{path}：无法打开（{exc}）")
+            errors.append(t('{}：无法打开（{}）').format(path, exc))
             continue
         try:
             if doc.page_count == 0:
-                errors.append(f"{path}：文件为空")
+                errors.append(t('{}：文件为空').format(path))
                 continue
             for pno in range(doc.page_count):
                 units.append((path, pno))
         finally:
             doc.close()
     if not units and errors:
-        raise MergeError("没有可处理的页面：\n" + "\n".join(errors))
+        raise MergeError(t("没有可处理的页面：\n") + "\n".join(errors))
     return units
 
 
@@ -117,7 +118,7 @@ class PDFMerger:
         first_page_only 用于预览：只排满一页即可，避免为预览处理全部文件。
         """
         if not paths:
-            raise MergeError("请先添加要合并的文件。")
+            raise MergeError(t("请先添加要合并的文件。"))
 
         units = expand_units(paths)
         per_page = self.rows * self.cols
@@ -157,14 +158,14 @@ class PDFMerger:
 
                     placed += 1
                 except Exception as exc:
-                    failures.append(f"{path} 第 {pno + 1} 页：{exc}")
+                    failures.append(t('{} 第 {} 页：{}').format(path, pno + 1, exc))
                     continue
 
                 if progress:
-                    progress(placed, len(units), f"已排版 {placed} / {len(units)} 页")
+                    progress(placed, len(units), t('已排版 {} / {} 页').format(placed, len(units)))
 
             if placed == 0:
-                raise MergeError("所有页面均处理失败：\n" + "\n".join(failures[:10]))
+                raise MergeError(t("所有页面均处理失败：\n") + "\n".join(failures[:10]))
             return out
         except Exception:
             out.close()

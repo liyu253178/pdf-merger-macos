@@ -13,6 +13,7 @@
 """
 
 from __future__ import annotations
+from ..i18n import t
 
 import glob
 import os
@@ -21,7 +22,7 @@ from dataclasses import dataclass
 import pymupdf
 
 # 校验用样本：包含汉字与全角标点，能同时暴露「缺字形」和「编码映射错误」
-_PROBE_TEXT = "机密文件测试"
+_PROBE_TEXT = t("机密文件测试")
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,8 @@ class FontOption:
 
     def describe(self) -> str:
         """界面上展示的一行说明。"""
-        where = self.source if self.fontfile else "内置，无需外部字体"
-        return f"{self.name}（{where}，嵌入约 {self.subset_kb:.0f} KB）"
+        where = self.source if self.fontfile else t("内置，无需外部字体")
+        return t('{}（{}，嵌入约 {:.0f} KB）').format(self.name, where, self.subset_kb)
 
 
 _CACHE: list[FontOption] | None = None
@@ -50,7 +51,7 @@ _CACHE: list[FontOption] | None = None
 # 候选顺序即回退优先级。路径支持 glob，覆盖多版本/多安装位置的差异。
 _CANDIDATES: list[tuple[str, list[str], str]] = [
     (
-        "微软雅黑",
+        t("微软雅黑"),
         [
             "/Library/Fonts/Microsoft/MSYH.TTC",
             "/Library/Fonts/Microsoft/MSYH.TTF",
@@ -62,32 +63,32 @@ _CANDIDATES: list[tuple[str, list[str], str]] = [
             "/Applications/Microsoft PowerPoint.app/Contents/Resources/DFonts/MSYH.TTC",
             "/Applications/Microsoft Excel.app/Contents/Resources/DFonts/MSYH.TTC",
         ],
-        "系统已安装",
+        t("系统已安装"),
     ),
     (
-        "苹方-简",
+        t("苹方-简"),
         ["/System/Library/Fonts/PingFang.ttc", "/System/Library/Fonts/PingFangSC-Regular.otf"],
-        "macOS 系统字体",
+        t("macOS 系统字体"),
     ),
     (
-        "冬青黑体简体中文",
+        t("冬青黑体简体中文"),
         ["/System/Library/Fonts/Hiragino Sans GB.ttc"],
-        "macOS 系统字体",
+        t("macOS 系统字体"),
     ),
     (
-        "华文黑体",
+        t("华文黑体"),
         ["/System/Library/Fonts/STHeiti Medium.ttc", "/System/Library/Fonts/STHeiti Light.ttc"],
-        "macOS 系统字体",
+        t("macOS 系统字体"),
     ),
     (
-        "宋体",
+        t("宋体"),
         ["/System/Library/Fonts/Supplemental/Songti.ttc"],
-        "macOS 系统字体",
+        t("macOS 系统字体"),
     ),
 ]
 
 # 兜底：PyMuPDF 内置 CJK 字体，无需任何外部文件
-_BUILTIN = ("思源宋体（内置）", None, "内置字体，任何机器都可用")
+_BUILTIN = (t("思源宋体（内置）"), None, t("内置字体，任何机器都可用"))
 
 # 子集化后的体积上限。超过说明该字体（多为 .ttc 集合）无法被有效子集化，
 # 会把整份字体嵌进 PDF —— 实测冬青黑体就会留下约 10 MB。
@@ -194,14 +195,14 @@ def discover_fonts(use_cache: bool = True) -> list[FontOption]:
     return found
 
 
-def default_font(options: list[FontOption], preferred: str = "微软雅黑") -> FontOption:
+def default_font(options: list[FontOption], preferred: str = t("微软雅黑")) -> FontOption:
     """优先返回 preferred，其次回退到列表中第一个可用项。"""
     for opt in options:
         if opt.name == preferred:
             return opt
     if not options:
         # 理论上不会发生（内置字体总能通过校验），保险起见给出兜底
-        return FontOption("思源宋体（内置）", None, "china-s", "内置字体")
+        return FontOption(t("思源宋体（内置）"), None, "china-s", t("内置字体"))
     return options[0]
 
 
@@ -218,7 +219,7 @@ if __name__ == "__main__":  # 便于命令行排查字体环境
 
     t0 = time.time()
     opts = discover_fonts(use_cache=False)
-    print(f"已通过「渲染 + 子集化」双重校验的中文字体（耗时 {(time.time() - t0):.2f}s）：")
+    print(t('已通过「渲染 + 子集化」双重校验的中文字体（耗时 {:.2f}s）：').format(time.time() - t0))
     for i, o in enumerate(opts, 1):
         print(f"  {i}. {o.describe()}")
-    print("\n未被采用的原因通常是：走 TextWriter 崩溃，或子集化失效导致体积超标。")
+    print(t("\n未被采用的原因通常是：走 TextWriter 崩溃，或子集化失效导致体积超标。"))

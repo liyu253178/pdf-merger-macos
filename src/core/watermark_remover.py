@@ -26,6 +26,7 @@ PDF 内容流没有「对象」这种高层结构，只有 ``q/Q`` 保存/恢复
 """
 
 from __future__ import annotations
+from ..i18n import t
 
 import math
 import re
@@ -989,7 +990,7 @@ class WatermarkDetector:
                     color=tuple(float(c) for c in (entry.get("color") or (0, 0, 0))[:3]),
                     opacity=float(entry.get("opacity", 1.0) or 1.0),
                     confidence="low", removable=False,
-                    note="未定位到内容流对象，可在预览中点选",
+                    note=t("未定位到内容流对象，可在预览中点选"),
                 ))
                 continue
             out.append(obj)
@@ -1025,7 +1026,7 @@ class WatermarkDetector:
                     oid=f"image:{pno}:{xref}:{idx}", page=pno, kind="image",
                     bbox=tuple(rect), xref=xref, has_alpha=has_alpha,
                     confidence="low", removable=False,
-                    note="未定位到图片绘制块",
+                    note=t("未定位到图片绘制块"),
                 ))
             else:
                 out.append(obj)
@@ -1085,8 +1086,8 @@ class WatermarkDetector:
                     opacity=show.opacity,
                     confidence="high" if exact else "medium",
                     removable=True,
-                    note=("仅删除该次文字绘制，同页正文保留" if exact
-                          else "删除包含关键词的整段文字，同页正文保留"),
+                    note=(t("仅删除该次文字绘制，同页正文保留") if exact
+                          else t("删除包含关键词的整段文字，同页正文保留")),
                     xref=show.stream_xref,
                     stream_xref=show.stream_xref,
                     block_start=show.start,
@@ -1144,13 +1145,13 @@ class WatermarkDetector:
                 start, end = chosen.bt_start, chosen.bt_end
                 safe = True
                 confidence = "medium"
-                note = "仅删除该段水印文字，同页正文保留"
+                note = t("仅删除该段水印文字，同页正文保留")
             elif not chosen.block:
-                note = "未定位到 q…Q 内容块，可在预览中点选"
+                note = t("未定位到 q…Q 内容块，可在预览中点选")
             else:
-                note = "同一内容块中混有其它文字，已跳过"
+                note = t("同一内容块中混有其它文字，已跳过")
         elif not safe:
-            note = "未定位到可安全删除的内容块"
+            note = t("未定位到可安全删除的内容块")
         return WatermarkObject(
             oid=f"text:{pno}:{chosen.stream_xref}:{chosen.bt_start}",
             page=pno, kind="text",
@@ -1215,7 +1216,7 @@ class WatermarkDetector:
                 page=pno, kind="image", bbox=bbox, xref=xref,
                 image_name=img.name, confidence=confidence if safe else "low",
                 removable=safe,
-                note="" if safe else "图片与文字在同一内容块，已跳过",
+                note="" if safe else t("图片与文字在同一内容块，已跳过"),
                 stream_xref=img.stream_xref,
                 block_start=img.block[0], block_end=img.block[1],
             )
