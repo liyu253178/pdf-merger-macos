@@ -11,6 +11,7 @@
 """
 
 from __future__ import annotations
+from ..i18n import t
 
 from collections.abc import Callable
 
@@ -41,7 +42,7 @@ class TaskWorker(QThread):
         try:
             result = self._func(self._report_progress)
             if self.cancelled:
-                self.failed.emit("任务已取消。")
+                self.failed.emit(t("任务已取消。"))
             else:
                 self.succeeded.emit(result)
         except Exception as exc:  # 兜底，绝不让异常冒泡到 Qt 事件循环

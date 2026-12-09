@@ -30,6 +30,7 @@ from ..core.pdf_io import open_pdf, save_pdf
 from ..core.watermark_remover import (
     RemoveStats, WatermarkDetector, WatermarkObject, WatermarkRemover,
 )
+from ..i18n import t
 from .icons import svg_icon
 from .modules import Module, _stem
 from .ribbon import (
@@ -39,7 +40,7 @@ from .widgets import (
     MODE_EFFECT, MODE_FILE, ChoiceField, EmptyState, PreviewPane,
 )
 
-_KIND_TITLES = {"text": "文字水印", "image": "图片水印", "annot": "注释水印"}
+_KIND_TITLES = {"text": t("文字水印"), "image": t("图片水印"), "annot": t("注释水印")}
 _KIND_ORDER = ("text", "image", "annot")
 
 
@@ -90,11 +91,11 @@ def _short(text: str, limit: int = 18) -> str:
 def _output_stem(path: str) -> str:
     """给导出文件起一个不重复“水印”字样的基名。"""
     stem = _stem(path)
-    for suffix in ("_水印", "-水印", " 水印", "_加水印", "_wm", "_WM"):
+    for suffix in (t("_水印"), t("-水印"), t(" 水印"), t("_加水印"), "_wm", "_WM"):
         if stem.endswith(suffix):
             stem = stem[:-len(suffix)]
             break
-    return f"{stem}_去除水印"
+    return t('{}_去除水印').format(stem)
 
 
 class DetectionRow(QFrame):
@@ -144,18 +145,18 @@ class DetectionRow(QFrame):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(1)
         if obj.kind == "text":
-            title = _short(obj.text) or "文字水印"
-            meta = f"{obj.size:.0f} pt · 不透明度 {obj.opacity:.0%}"
+            title = _short(obj.text) or t("文字水印")
+            meta = t('{:.0f} pt · 不透明度 {:.0%}').format(obj.size, obj.opacity)
         elif obj.kind == "image":
-            title = "图片水印"
-            meta = f"{_fmt_size(obj.bbox)} · 小图对象"
+            title = t("图片水印")
+            meta = t('{} · 小图对象').format(_fmt_size(obj.bbox))
         else:
-            title = _short(obj.text) or "注释水印"
-            meta = obj.note or "注释"
+            title = _short(obj.text) or t("注释水印")
+            meta = obj.note or t("注释")
         if multi_doc and obj.doc_path:
             meta = f"{os.path.basename(obj.doc_path)} · {meta}"
         if not obj.removable:
-            meta = obj.note or "该对象无法安全删除"
+            meta = obj.note or t("该对象无法安全删除")
         self.lbl_title = QLabel(title)
         self.lbl_title.setObjectName("detectTitle")
         self.lbl_title.setAttribute(Qt.WA_TransparentForMouseEvents, True)
@@ -167,7 +168,7 @@ class DetectionRow(QFrame):
         body.addWidget(self.lbl_meta)
         row.addLayout(body, 1)
 
-        page = QLabel(f"第 {obj.page_no} 页")
+        page = QLabel(t('第 {} 页').format(obj.page_no))
         page.setObjectName("detectPage")
         page.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         row.addWidget(page, 0, Qt.AlignTop)
@@ -216,9 +217,9 @@ class DetectionPanel(QFrame):
         head = QHBoxLayout(header)
         head.setContentsMargins(14, 10, 12, 8)
         head.setSpacing(6)
-        title = QLabel("检测结果")
+        title = QLabel(t("检测结果"))
         title.setObjectName("detectHeaderTitle")
-        self.lbl_count = QLabel("0 个")
+        self.lbl_count = QLabel(t("0 个"))
         self.lbl_count.setObjectName("detectCount")
         head.addWidget(title)
         head.addWidget(self.lbl_count)
@@ -240,7 +241,7 @@ class DetectionPanel(QFrame):
         layout.addWidget(self.scroll, 1)
 
         self.empty = QLabel(
-            "尚未检测水印对象\n输入水印文字后点「查找」，\n或直接点「自动检测」。"
+            t("尚未检测水印对象\n输入水印文字后点「查找」，\n或直接点「自动检测」。")
         )
         self.empty.setObjectName("detectEmpty")
         self.empty.setAlignment(Qt.AlignCenter)
@@ -254,14 +255,14 @@ class DetectionPanel(QFrame):
         foot = QHBoxLayout(footer)
         foot.setContentsMargins(12, 6, 10, 8)
         foot.setSpacing(6)
-        self.lbl_selected = QLabel("已选 0 / 0")
+        self.lbl_selected = QLabel(t("已选 0 / 0"))
         self.lbl_selected.setObjectName("detectSelected")
         self.btn_all = QToolButton()
-        self.btn_all.setText("全选")
+        self.btn_all.setText(t("全选"))
         self.btn_all.setObjectName("detectLink")
         self.btn_all.clicked.connect(lambda: self.select_all(True))
         self.btn_none = QToolButton()
-        self.btn_none.setText("全不选")
+        self.btn_none.setText(t("全不选"))
         self.btn_none.setObjectName("detectLink")
         self.btn_none.clicked.connect(lambda: self.select_all(False))
         foot.addWidget(self.lbl_selected)
@@ -282,7 +283,7 @@ class DetectionPanel(QFrame):
         has_objects = bool(objects)
         self.empty.setVisible(not has_objects)
         self.scroll.setVisible(has_objects)
-        self.lbl_count.setText(f"{len(objects)} 个")
+        self.lbl_count.setText(t('{} 个').format(len(objects)))
 
         if not has_objects:
             self.update_summary()
@@ -364,7 +365,7 @@ class DetectionPanel(QFrame):
     def update_summary(self) -> None:
         total = len(self._objects)
         selected = len(self.selected_objects())
-        self.lbl_selected.setText(f"已选 {selected} / {total}")
+        self.lbl_selected.setText(t('已选 {} / {}').format(selected, total))
         self.btn_all.setEnabled(bool(self._rows))
         self.btn_none.setEnabled(bool(self._rows))
 
@@ -375,7 +376,7 @@ class ExportConfirmDialog(QDialog):
     def __init__(self, objects: list[WatermarkObject], doc_count: int,
                  parent=None):
         super().__init__(parent)
-        self.setWindowTitle("导出前确认")
+        self.setWindowTitle(t("导出前确认"))
         self.setModal(True)
         self.setMinimumWidth(560)
         self.setMaximumWidth(640)
@@ -390,10 +391,10 @@ class ExportConfirmDialog(QDialog):
         header.addWidget(icon, 0, Qt.AlignTop)
         head_text = QVBoxLayout()
         head_text.setSpacing(3)
-        title = QLabel(f"去除 {len(objects)} 个水印对象？")
+        title = QLabel(t('去除 {} 个水印对象？').format(len(objects)))
         title.setObjectName("dialogTitle")
         sub = QLabel(
-            f"将从 {doc_count} 个 PDF 中移除 {len(objects)} 个水印对象。"
+            t('将从 {} 个 PDF 中移除 {} 个水印对象。').format(doc_count, len(objects))
         )
         sub.setObjectName("dialogSub")
         sub.setWordWrap(True)
@@ -422,29 +423,29 @@ class ExportConfirmDialog(QDialog):
         wicon.setPixmap(svg_icon("warning").pixmap(QSize(16, 16)))
         wrow.addWidget(wicon, 0, Qt.AlignTop)
         text = QLabel(
-            "导出会另存为新文件，原 PDF 不会被修改。\n"
+            t("导出会另存为新文件，原 PDF 不会被修改。\n"
             "扫描件中已经烧录进像素的水印无法用本功能去除；"
-            "重叠在正文上的文字水印会被安全跳过。"
+            "重叠在正文上的文字水印会被安全跳过。")
         )
         text.setObjectName("warnText")
         text.setWordWrap(True)
         wrow.addWidget(text, 1)
         layout.addWidget(warn)
 
-        keep = QLabel("✓  导出结果作为新图层置顶，原图层继续保留")
+        keep = QLabel(t("✓  导出结果作为新图层置顶，原图层继续保留"))
         keep.setObjectName("dialogKeep")
         layout.addWidget(keep)
 
-        self.confirm = QCheckBox("我确认有权移除该水印，并自行承担相关责任")
+        self.confirm = QCheckBox(t("我确认有权移除该水印，并自行承担相关责任"))
         self.confirm.setObjectName("confirmCheck")
         layout.addWidget(self.confirm)
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        cancel = QPushButton("取消")
+        cancel = QPushButton(t("取消"))
         cancel.setObjectName("dialogCancel")
         cancel.clicked.connect(self.reject)
-        self.btn_export = QPushButton("去除并导出")
+        self.btn_export = QPushButton(t("去除并导出"))
         self.btn_export.setObjectName("dialogPrimary")
         self.btn_export.setIcon(svg_icon("export"))
         self.btn_export.setEnabled(False)
@@ -473,13 +474,13 @@ class ExportConfirmDialog(QDialog):
 class WatermarkRemoveModule(Module):
     """PDF 去水印。"""
 
-    title = "PDF 去水印"
+    title = t("PDF 去水印")
     accept_images = False
-    empty_hint = "尚未添加 PDF"
-    accept_filter = "PDF 文件 (*.pdf)"
+    empty_hint = t("尚未添加 PDF")
+    accept_filter = t("PDF 文件 (*.pdf)")
     layer_show_index = False
     layer_trailing = "eye"
-    layer_source_note = "原件"
+    layer_source_note = t("原件")
 
     def __init__(self, status):
         super().__init__(status)
@@ -500,7 +501,7 @@ class WatermarkRemoveModule(Module):
         self._build_detection_panel()
         self._wrap_center()
         self._connect_extra()
-        self.preview.set_mode_labels("原图", "去除后")
+        self.preview.set_mode_labels(t("原图"), t("去除后"))
         self.preview.set_always_step(True)
         self.preview.set_nav_visible(True)
         self.preview.set_file_mode_available(True)
@@ -508,7 +509,7 @@ class WatermarkRemoveModule(Module):
         self.preview.overlay_toggled.connect(self._on_overlay_toggle)
         self.preview.canvas.object_clicked.connect(self._on_overlay_clicked)
         self.preview.show_message(
-            "添加 PDF 后，在功能区输入水印文字或点「自动检测」。"
+            t("添加 PDF 后，在功能区输入水印文字或点「自动检测」。")
         )
         self._sync_buttons()
         self._update_empty_state()
@@ -517,21 +518,21 @@ class WatermarkRemoveModule(Module):
 
     def _build_ribbon(self) -> None:
         self.edit_query = QLineEdit()
-        self.edit_query.setPlaceholderText("输入水印文字，例如：机密文件")
+        self.edit_query.setPlaceholderText(t("输入水印文字，例如：机密文件"))
         self.edit_query.setFixedWidth(158)
         self.edit_query.setMinimumHeight(28)
 
-        self.btn_find = RibbonButton("查找", "zoom_in")
-        self.btn_auto = RibbonButton("自动检测", "remove_watermark")
-        self.btn_pick = RibbonButton("在预览中点选", "single")
+        self.btn_find = RibbonButton(t("查找"), "zoom_in")
+        self.btn_auto = RibbonButton(t("自动检测"), "remove_watermark")
+        self.btn_pick = RibbonButton(t("在预览中点选"), "single")
         self.btn_find.clicked.connect(self._find_query)
         self.btn_auto.clicked.connect(self._auto_detect)
         self.btn_pick.clicked.connect(self._toggle_pick_mode)
         self.edit_query.returnPressed.connect(self._find_query)
 
-        self.cmb_range = ChoiceField("", ["全部 0 页"], "全部 0 页")
+        self.cmb_range = ChoiceField("", [t("全部 0 页")], t("全部 0 页"))
         self.cmb_range.setMinimumWidth(96)
-        self.chk_all = QCheckBox("应用到所有 PDF")
+        self.chk_all = QCheckBox(t("应用到所有 PDF"))
         self.chk_all.setObjectName("ribbonCheck")
         self.chk_all.setChecked(True)
         self.chk_all.toggled.connect(self._on_scope_changed)
@@ -542,30 +543,30 @@ class WatermarkRemoveModule(Module):
         range_box.addWidget(self.cmb_range)
         range_box.addWidget(self.chk_all)
 
-        self.btn_preview = RibbonButton("预览去除效果", "eye")
-        self.btn_export = RibbonButton("去除并导出", "remove_watermark", primary=True)
+        self.btn_preview = RibbonButton(t("预览去除效果"), "eye")
+        self.btn_export = RibbonButton(t("去除并导出"), "remove_watermark", primary=True)
         self.btn_preview.clicked.connect(self._preview_removal)
         self.btn_export.clicked.connect(self._export_removal)
 
-        self.btn_remove_source = RibbonButton("移除", "remove")
+        self.btn_remove_source = RibbonButton(t("移除"), "remove")
         self.btn_remove_source.clicked.connect(self.files.remove_selected)
-        self.btn_clear = RibbonButton("清空", "clear")
+        self.btn_clear = RibbonButton(t("清空"), "clear")
         self.btn_clear.clicked.connect(self.files.clear_all)
         self.set_band(RibbonBand(
             [
-                button_group("文件", [self._ribbon_add_button(),
+                button_group(t("文件"), [self._ribbon_add_button(),
                                       self.btn_remove_source, self.btn_clear]),
-                control_row_group("水印对象", [
+                control_row_group(t("水印对象"), [
                     self.edit_query, self.btn_find, self.btn_auto, self.btn_pick,
                 ]),
-                stack_group("范围", [("页范围", range_cell)]),
+                stack_group(t("范围"), [(t("页范围"), range_cell)]),
             ],
-            trailing=button_group("导出", [self.btn_preview, self.btn_export]),
+            trailing=button_group(t("导出"), [self.btn_preview, self.btn_export]),
         ))
 
     def _ribbon_add_button(self) -> RibbonButton:
         # 侧栏已经有一个「+」，功能区仍保留完整按钮，便于大屏快速操作。
-        self.btn_add = RibbonButton("添加 PDF", "open")
+        self.btn_add = RibbonButton(t("添加 PDF"), "open")
         self.btn_add.clicked.connect(self.add_files)
         return self.btn_add
 
@@ -580,10 +581,10 @@ class WatermarkRemoveModule(Module):
 
         self._empty = EmptyState(
             "remove_watermark",
-            "打开 PDF 开始去除水印",
-            "按文字、图片或注释对象删除，不做整页栅格化；\n"
-            "扫描件里烧录进像素的水印不会被误删。",
-            "选择 PDF",
+            t("打开 PDF 开始去除水印"),
+            t("按文字、图片或注释对象删除，不做整页栅格化；\n"
+            "扫描件里烧录进像素的水印不会被误删。"),
+            t("选择 PDF"),
         )
         self._empty.action.connect(self.add_files)
         empty_wrap = QWidget()
@@ -654,7 +655,7 @@ class WatermarkRemoveModule(Module):
                 except Exception:
                     count = 0
             self._doc_page_cache[path] = count
-        items = [f"全部 {count} 页"] if count else ["全部 0 页"]
+        items = [t('全部 {} 页').format(count)] if count else [t("全部 0 页")]
         if self.cmb_range._items != items:
             self.cmb_range.setItems(items)
 
@@ -668,7 +669,7 @@ class WatermarkRemoveModule(Module):
         self._left_stack.setCurrentIndex(1 if has else 0)
         if not has:
             self.detect_panel.clear()
-            self.preview.show_message("添加 PDF 后开始检测水印")
+            self.preview.show_message(t("添加 PDF 后开始检测水印"))
         self._refresh_range()
 
     def _on_files_changed(self) -> None:
@@ -697,7 +698,7 @@ class WatermarkRemoveModule(Module):
             self._auto_detect()
             return
         if len(query) < 2:
-            QMessageBox.information(self.center, "提示", "请至少输入两个字的水印文字。")
+            QMessageBox.information(self.center, t("提示"), t("请至少输入两个字的水印文字。"))
             return
         self._detect(query=query, auto=False)
 
@@ -708,7 +709,7 @@ class WatermarkRemoveModule(Module):
     def _detect(self, query: str, auto: bool) -> None:
         paths = self._scope_paths()
         if not paths:
-            QMessageBox.warning(self.center, "提示", "请先添加一个 PDF 文件。")
+            QMessageBox.warning(self.center, t("提示"), t("请先添加一个 PDF 文件。"))
             return
         objects: list[WatermarkObject] = []
         failed: list[str] = []
@@ -740,12 +741,12 @@ class WatermarkRemoveModule(Module):
         self._update_status_text()
         if objects:
             self._emit_status(
-                f"检测到 {len(objects)} 个水印对象，已选 {len(self._selected_ids)} 个"
+                t('检测到 {} 个水印对象，已选 {} 个').format(len(objects), len(self._selected_ids))
             )
         else:
-            self._emit_status("未检测到匹配的水印对象")
+            self._emit_status(t("未检测到匹配的水印对象"))
         if failed:
-            QMessageBox.warning(self.center, "部分文件检测失败", "\n".join(failed))
+            QMessageBox.warning(self.center, t("部分文件检测失败"), "\n".join(failed))
 
     def _on_selection_changed(self) -> None:
         self._selected_ids = self.detect_panel.selected_ids()
@@ -764,9 +765,9 @@ class WatermarkRemoveModule(Module):
         self.btn_pick.style().unpolish(self.btn_pick)
         self.btn_pick.style().polish(self.btn_pick)
         if self._pick_mode:
-            self._emit_status("点选模式：在中间预览里点击蓝色框，切换是否移除该对象")
+            self._emit_status(t("点选模式：在中间预览里点击蓝色框，切换是否移除该对象"))
         else:
-            self._emit_status("已退出点选模式")
+            self._emit_status(t("已退出点选模式"))
 
     def _on_overlay_clicked(self, index: int) -> None:
         if not (0 <= index < len(self._overlay_oids)):
@@ -775,7 +776,7 @@ class WatermarkRemoveModule(Module):
         self.detect_panel.toggle(oid)
         self.detect_panel.focus_row(oid)
         self._emit_status(
-            "已取消该对象" if oid not in self._selected_ids else "已选中该对象"
+            t("已取消该对象") if oid not in self._selected_ids else t("已选中该对象")
         )
 
     def _focus_object(self, oid: str) -> None:
@@ -796,7 +797,7 @@ class WatermarkRemoveModule(Module):
         self._update_status_text()
         self._schedule_preview()
         self._emit_status(
-            f"已定位到第 {obj.page_no} 页的{_KIND_TITLES.get(obj.kind, '水印')}"
+            t('已定位到第 {} 页的{}').format(obj.page_no, _KIND_TITLES.get(obj.kind, t('水印')))
         )
 
     # ---------- 预览 ----------
@@ -810,11 +811,11 @@ class WatermarkRemoveModule(Module):
     def _render_original_preview(self) -> None:
         path = self._current_source
         if not path or not os.path.isfile(path):
-            self.preview.show_message("添加 PDF 后开始检测水印")
+            self.preview.show_message(t("添加 PDF 后开始检测水印"))
             return
         index = max(0, self._page_index)
         scale = self._render_scale()
-        self.preview.show_hint(f"正在读取 {os.path.basename(path)} …")
+        self.preview.show_hint(t('正在读取 {} …').format(os.path.basename(path)))
 
         def job(_progress):
             doc = open_pdf(path)
@@ -838,7 +839,7 @@ class WatermarkRemoveModule(Module):
         self.preview.set_page_info(f"{index + 1} / {count}")
         self.preview.show_png(data, "", page_pt=(page_w, page_h))
         if any(o.doc_path == self._current_source for o in self._objects):
-            self.preview.set_footer_chip("原图 · 蓝色框为已选对象，灰色为保留")
+            self.preview.set_footer_chip(t("原图 · 蓝色框为已选对象，灰色为保留"))
         else:
             self.preview.set_footer_chip("")
         self._update_overlays()
@@ -846,19 +847,19 @@ class WatermarkRemoveModule(Module):
     def _render_removed_preview(self) -> None:
         source = self._current_source
         if not source or not os.path.isfile(source):
-            self.preview.show_message("添加 PDF 后开始检测水印")
+            self.preview.show_message(t("添加 PDF 后开始检测水印"))
             return
         selected = self._selected_for_doc(source)
         if not selected:
             self.preview.show_message(
-                "还没有勾选要移除的对象\n先在右侧勾选，或点「自动检测」。"
+                t("还没有勾选要移除的对象\n先在右侧勾选，或点「自动检测」。")
             )
             return
         index = max(0, self._page_index)
         scale = self._render_scale()
         add_layer = self._pending_add_preview
         stem = _stem(source)
-        self.preview.show_hint("正在生成去除后的预览…")
+        self.preview.show_hint(t("正在生成去除后的预览…"))
 
         def job(progress):
             doc = open_pdf(source)
@@ -871,7 +872,7 @@ class WatermarkRemoveModule(Module):
                                       alpha=False)
                 if add_layer:
                     fd, temp_path = tempfile.mkstemp(
-                        prefix=f"{stem}_预览_", suffix=".pdf")
+                        prefix=t('{}_预览_').format(stem), suffix=".pdf")
                     os.close(fd)
                     save_pdf(doc, temp_path)
                 return (pix.tobytes("png"), idx, doc.page_count,
@@ -890,11 +891,11 @@ class WatermarkRemoveModule(Module):
         text_n, image_n, annot_n, skipped_n, _pages = stats_tuple
         removed = text_n + image_n + annot_n
         source = self._current_source or ""
-        name = f"{_output_stem(source)}.pdf" if source else "去除后预览"
+        name = f"{_output_stem(source)}.pdf" if source else t("去除后预览")
         self.preview.set_target(name)
         self.preview.set_page_info(f"{index + 1} / {count}")
         self.preview.show_png(data, "", page_pt=(page_w, page_h))
-        self.preview.set_header_note(f"去除后预览 · 已移除 {removed} 个对象")
+        self.preview.set_header_note(t('去除后预览 · 已移除 {} 个对象').format(removed))
         self.preview.set_footer_chip("")
         self.preview.canvas.set_overlays([])
         self._pending_add_preview = False
@@ -903,23 +904,23 @@ class WatermarkRemoveModule(Module):
                 self.files.remove_path(self._preview_path)
             self._preview_path = temp_path
             self.files.add_result(
-                temp_path, "预览", "预览中 · 未导出",
+                temp_path, t("预览"), t("预览中 · 未导出"),
                 title=f"{_output_stem(source)}.pdf")
             self._sync_source_eyes(None)
         if skipped_n:
             self._emit_status(
-                f"预览已移除 {removed} 个对象，{skipped_n} 个对象因安全原因跳过"
+                t('预览已移除 {} 个对象，{} 个对象因安全原因跳过').format(removed, skipped_n)
             )
         else:
             self._emit_status(
-                f"这是预览，导出后原文件不会被修改 · 已移除 {removed} 个对象"
+                t('这是预览，导出后原文件不会被修改 · 已移除 {} 个对象').format(removed)
             )
 
     def _preview_removal(self) -> None:
         if not self._current_source:
             return
         if not self._selected_ids:
-            QMessageBox.information(self.center, "提示", "请先勾选要移除的水印对象。")
+            QMessageBox.information(self.center, t("提示"), t("请先勾选要移除的水印对象。"))
             return
         self._pending_add_preview = True
         self._set_preview_mode(MODE_FILE)
@@ -932,7 +933,7 @@ class WatermarkRemoveModule(Module):
             return
         if mode == MODE_FILE and not self._selected_ids:
             QMessageBox.information(
-                self.center, "提示", "请先在右侧勾选要移除的水印对象。")
+                self.center, t("提示"), t("请先在右侧勾选要移除的水印对象。"))
             self._set_preview_mode(MODE_EFFECT)
             return
         self._set_preview_mode(mode)
@@ -1046,7 +1047,7 @@ class WatermarkRemoveModule(Module):
     def _export_removal(self) -> None:
         by_doc = self._selected_by_doc()
         if not by_doc:
-            QMessageBox.information(self.center, "提示", "请先勾选要移除的水印对象。")
+            QMessageBox.information(self.center, t("提示"), t("请先勾选要移除的水印对象。"))
             return
         objects = [o for items in by_doc.values() for o in items]
         dialog = ExportConfirmDialog(objects, len(by_doc), self.center)
@@ -1059,17 +1060,17 @@ class WatermarkRemoveModule(Module):
             default = os.path.join(
                 os.path.dirname(source), f"{_output_stem(source)}.pdf")
             path, _ = QFileDialog.getSaveFileName(
-                self.center, "导出去除水印后的 PDF", default, "PDF 文件 (*.pdf)")
+                self.center, t("导出去除水印后的 PDF"), default, t("PDF 文件 (*.pdf)"))
             if not path:
                 return
             if os.path.abspath(path) == os.path.abspath(source):
-                QMessageBox.warning(self.center, "不能覆盖原文件",
-                                    "请选择一个新文件名，原文件不会被修改。")
+                QMessageBox.warning(self.center, t("不能覆盖原文件"),
+                                    t("请选择一个新文件名，原文件不会被修改。"))
                 return
             outputs = [path]
         else:
             folder = QFileDialog.getExistingDirectory(
-                self.center, "选择导出文件夹")
+                self.center, t("选择导出文件夹"))
             if not folder:
                 return
             used: set[str] = set()
@@ -1087,7 +1088,7 @@ class WatermarkRemoveModule(Module):
             total = len(by_doc)
             sum_text = sum_image = sum_annot = 0
             for i, (source, items) in enumerate(by_doc.items()):
-                progress(i, total, f"正在处理 {os.path.basename(source)} …")
+                progress(i, total, t('正在处理 {} …').format(os.path.basename(source)))
                 doc = open_pdf(source)
                 try:
                     stats = WatermarkRemover().remove(doc, items)
@@ -1097,19 +1098,17 @@ class WatermarkRemoveModule(Module):
                     sum_annot += stats.annot
                 finally:
                     doc.close()
-                progress(i + 1, total, f"已完成 {i + 1}/{total}")
+                progress(i + 1, total, t('已完成 {}/{}').format(i + 1, total))
             return outputs, (sum_text, sum_image, sum_annot)
 
         def report(result):
             _files, (text_n, image_n, annot_n) = result
             return (
-                f"已移除 {text_n + image_n + annot_n} 个水印对象"
-                f"（文字 {text_n} / 图片 {image_n} / 注释 {annot_n}），"
-                f"共导出 {len(outputs)} 个 PDF。"
+                t('已移除 {} 个水印对象（文字 {} / 图片 {} / 注释 {}），共导出 {} 个 PDF。').format(text_n + image_n + annot_n, text_n, image_n, annot_n, len(outputs))
             )
 
         self._run_task(
-            job, "去除水印完成", report, output_path=outputs[0] if outputs else "",
+            job, t("去除水印完成"), report, output_path=outputs[0] if outputs else "",
             results=lambda result: result[0],
         )
 
@@ -1122,7 +1121,7 @@ class WatermarkRemoveModule(Module):
         loaded = []
         for path in paths:
             if path and os.path.isfile(path):
-                if self.files.add_result(path, "结果", "已导出 · 原文件未改动"):
+                if self.files.add_result(path, t("结果"), t("已导出 · 原文件未改动")):
                     loaded.append(path)
         return loaded
 
@@ -1158,13 +1157,13 @@ class WatermarkRemoveModule(Module):
         if self._preview_mode == MODE_EFFECT:
             if objects:
                 self.preview.set_header_note(
-                    f"检测到 {len(objects)} 个对象 · 已选 {sel} 个")
+                    t('检测到 {} 个对象 · 已选 {} 个').format(len(objects), sel))
             else:
-                self.preview.set_header_note("点击「自动检测」查找水印对象")
+                self.preview.set_header_note(t("点击「自动检测」查找水印对象"))
 
     def status_text(self) -> str:
         if not self._current_source:
-            return "尚未添加 PDF"
-        page = f"第 {self._page_index + 1} 页" if self._page_count else "第 1 页"
-        mode = "原图" if self._preview_mode == MODE_EFFECT else "去除后"
+            return t("尚未添加 PDF")
+        page = t('第 {} 页').format(self._page_index + 1) if self._page_count else t("第 1 页")
+        mode = t("原图") if self._preview_mode == MODE_EFFECT else t("去除后")
         return f"{os.path.basename(self._current_source)} · {page} · {mode}"

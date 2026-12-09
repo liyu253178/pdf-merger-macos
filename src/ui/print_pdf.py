@@ -18,6 +18,7 @@ macOS 上 PDF 的原生打印链路是 `PDFKit → CUPS`，而本项目要能在
 """
 
 from __future__ import annotations
+from ..i18n import t
 
 import os
 
@@ -41,7 +42,7 @@ def ask_printer(parent, path: str, page_count: int) -> QPrinter | None:
         printer.setFromTo(1, page_count)
 
     dialog = QPrintDialog(printer, parent)
-    dialog.setWindowTitle(f"打印 · {os.path.basename(path)}")
+    dialog.setWindowTitle(t('打印 · {}').format(os.path.basename(path)))
     dialog.setOption(QAbstractPrintDialog.PrintPageRange, True)
     if page_count > 1:
         dialog.setOption(QAbstractPrintDialog.PrintAllPages, True)
@@ -99,14 +100,14 @@ def paint_pages(doc: pymupdf.Document, printer: QPrinter, pages: list[int],
     area = _sources(printer)
     painter = QPainter()
     if not painter.begin(printer):
-        raise ValueError("无法启动打印任务：打印机不可用或任务已被取消。")
+        raise ValueError(t("无法启动打印任务：打印机不可用或任务已被取消。"))
     try:
         for index, pno in enumerate(pages):
             if index:
                 printer.newPage()
             image = _render(doc[pno - 1], area, dpi)
             if image.isNull():
-                raise ValueError(f"第 {pno} 页渲染失败，无法打印。")
+                raise ValueError(t('第 {} 页渲染失败，无法打印。').format(pno))
             painter.drawImage(_fit(area, image.width(), image.height()), image)
             if progress is not None:
                 progress(index + 1, len(pages))

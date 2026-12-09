@@ -33,6 +33,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..i18n import t
 from .icons import svg_icon
 
 SUPPORTED_SUFFIXES = (".pdf", ".png", ".jpg", ".jpeg", ".tif", ".tiff",
@@ -191,7 +192,7 @@ class LayerList(QListWidget):
         self.setFrameShape(QFrame.NoFrame)
         self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
         self.setItemDelegate(_LayerDelegate(self))
-        self.setToolTip("可直接拖入文件；双击任一图层即把它设为当前预览对象")
+        self.setToolTip(t("可直接拖入文件；双击任一图层即把它设为当前预览对象"))
         self.model().rowsMoved.connect(self._on_rows_moved)
         self.itemDoubleClicked.connect(self._on_double_clicked)
 
@@ -256,7 +257,7 @@ class LayerList(QListWidget):
         if tag:
             return tag
         if not path.lower().endswith(".pdf"):
-            return "图片 · 1 页"
+            return t("图片 · 1 页")
         pages = 0
         try:
             import pymupdf
@@ -264,7 +265,7 @@ class LayerList(QListWidget):
                 pages = doc.page_count
         except Exception:
             pages = 0
-        note = f"{pages} 页" if pages else "PDF"
+        note = t('{} 页').format(pages) if pages else "PDF"
         if self.source_note:
             note += f" · {self.source_note}"
         return note
@@ -304,7 +305,7 @@ class LayerList(QListWidget):
             self.files_changed.emit()
         return added
 
-    def add_result(self, path: str, tag: str = "结果", note: str = "",
+    def add_result(self, path: str, tag: str = t("结果"), note: str = "",
                    title: str = "") -> bool:
         """把处理结果作为新图层插到最上方，并设为当前预览对象。
 
@@ -461,7 +462,7 @@ class LayerList(QListWidget):
             import pymupdf
 
             with pymupdf.open(path) as doc:
-                return f"{name}   [{doc.page_count} 页]{suffix}"
+                return t('{}   [{} 页]{}').format(name, doc.page_count, suffix)
         except Exception:
             return name + suffix
 
@@ -552,7 +553,7 @@ class PreviewCanvas(QWidget):
         self.setMinimumSize(320, 360)
         self.setFocusPolicy(Qt.StrongFocus)
         self._pixmap = QPixmap()
-        self._message = "预览将显示在这里"
+        self._message = t("预览将显示在这里")
         self._page_pt = QSizeF(595.0, 842.0)
         self._abs_zoom: float | None = None      # None 表示「适应窗口」
         self._offset = QPointF(0.0, 0.0)
@@ -587,7 +588,7 @@ class PreviewCanvas(QWidget):
         return self._abs_zoom is None
 
     def zoom_label(self) -> str:
-        return "适应" if self.is_fit() else f"{self.zoom() * 100:.0f}%"
+        return t("适应") if self.is_fit() else f"{self.zoom() * 100:.0f}%"
 
     def render_scale(self) -> float:
         """当前应使用的渲染倍率（pt → 位图像素）。
@@ -910,10 +911,10 @@ class PreviewPane(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
 
-        self.btn_effect = _chip("效果预览")
-        self.btn_file = _chip("文件预览")
-        self.btn_effect.setToolTip("按当前参数渲染：合并看拼版效果，水印看加印效果")
-        self.btn_file.setToolTip("原样显示当前图层（双击左侧任一图层即可切换）")
+        self.btn_effect = _chip(t("效果预览"))
+        self.btn_file = _chip(t("文件预览"))
+        self.btn_effect.setToolTip(t("按当前参数渲染：合并看拼版效果，水印看加印效果"))
+        self.btn_file.setToolTip(t("原样显示当前图层（双击左侧任一图层即可切换）"))
         self.btn_effect.clicked.connect(lambda: self._emit_mode(MODE_EFFECT))
         self.btn_file.clicked.connect(lambda: self._emit_mode(MODE_FILE))
 
@@ -928,17 +929,17 @@ class PreviewPane(QWidget):
         self.lbl_note = QLabel("")
         self.lbl_note.setObjectName("previewNote")
 
-        self.chk_overlays = QCheckBox("显示检测框")
+        self.chk_overlays = QCheckBox(t("显示检测框"))
         self.chk_overlays.setObjectName("previewCheck")
         self.chk_overlays.setChecked(True)
         self.chk_overlays.setVisible(False)
         self.chk_overlays.toggled.connect(self.overlay_toggled)
 
-        self.btn_zoom_out = _pager("zoom_out", "缩小（Ctrl+滚轮）")
-        self.btn_zoom_in = _pager("zoom_in", "放大（Ctrl+滚轮）；放大后按住拖动可平移")
+        self.btn_zoom_out = _pager("zoom_out", t("缩小（Ctrl+滚轮）"))
+        self.btn_zoom_in = _pager("zoom_in", t("放大（Ctrl+滚轮）；放大后按住拖动可平移"))
         self.lbl_zoom = QToolButton()
-        self.lbl_zoom.setText("适应")
-        self.lbl_zoom.setToolTip("当前缩放比例；点一下回到「适应窗口」")
+        self.lbl_zoom.setText(t("适应"))
+        self.lbl_zoom.setToolTip(t("当前缩放比例；点一下回到「适应窗口」"))
         self.lbl_zoom.setCursor(Qt.PointingHandCursor)
         self.lbl_zoom.setProperty("zoomLabel", "true")
         self.lbl_zoom.setMinimumWidth(46)
@@ -949,8 +950,8 @@ class PreviewPane(QWidget):
         self.lbl_target = QLabel("")
         self.lbl_target.setObjectName("previewTarget")
 
-        self.btn_prev = _pager("prev", "上一页")
-        self.btn_next = _pager("next", "下一页")
+        self.btn_prev = _pager("prev", t("上一页"))
+        self.btn_next = _pager("next", t("下一页"))
         self.lbl_page = QLabel("")
         self.lbl_page.setObjectName("previewPage")
         self.lbl_page.setMinimumWidth(52)
@@ -1064,9 +1065,9 @@ class PreviewPane(QWidget):
         if self.canvas._pixmap.isNull():
             suffix = ""
         elif self.canvas._can_pan():
-            suffix = "　|　已放大：滚轮平移，按住拖动可移动，Ctrl+滚轮缩放"
+            suffix = t("　|　已放大：滚轮平移，按住拖动可移动，Ctrl+滚轮缩放")
         else:
-            suffix = "　|　Ctrl+滚轮或 −/＋ 可放大看细节"
+            suffix = t("　|　Ctrl+滚轮或 −/＋ 可放大看细节")
         self.hint.setText(self._base_hint + suffix)
 
 

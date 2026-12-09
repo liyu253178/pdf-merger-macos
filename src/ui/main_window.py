@@ -17,10 +17,12 @@ import os
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QScrollArea,
-    QSplitter, QStackedWidget, QTabBar, QToolTip, QVBoxLayout, QWidget,
+    QApplication, QFrame, QHBoxLayout, QLabel, QMainWindow, QMenu,
+    QMessageBox, QScrollArea, QSplitter, QStackedWidget, QTabBar, QToolTip,
+    QToolButton, QVBoxLayout, QWidget,
 )
 
+from ..i18n import EN, ZH, current_language, set_language, t
 from .icons import svg_icon
 from .modules import MergeModule, WatermarkModule
 from .page_module import PageModule
@@ -36,14 +38,14 @@ class MainWindow(QMainWindow):
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("PDF 工具箱")
+        self.setWindowTitle(t("PDF 工具箱"))
         self.resize(1360, 860)
         # 比功能带的完整宽度小得多，但功能带现在会横向滚动，
         # 所以这个下限只由「图层栏 + 能用的预览区」决定。
         self.setMinimumWidth(880)
 
         self.status = self.statusBar()
-        self.status.showMessage("就绪")
+        self.status.showMessage(t("就绪"))
         self.lbl_status_right = QLabel("")
         self.lbl_status_right.setObjectName("statusRight")
         self.status.addPermanentWidget(self.lbl_status_right)
@@ -104,21 +106,50 @@ class MainWindow(QMainWindow):
         self.watermark_subtabs.setObjectName("subTabs")
         self.watermark_subtabs.setExpanding(False)
         self.watermark_subtabs.setDocumentMode(True)
-        self.watermark_subtabs.addTab("加水印")
-        self.watermark_subtabs.addTab("去水印")
+        self.watermark_subtabs.addTab(t("加水印"))
+        self.watermark_subtabs.addTab(t("去水印"))
         self.watermark_subtabs.setVisible(False)
         self.watermark_subtabs.currentChanged.connect(self._switch_watermark)
         layout.addWidget(self.watermark_subtabs)
 
-        hint = QLabel("拖文件到左侧图层列表即可添加")
+        hint = QLabel(t("拖文件到左侧图层列表即可添加"))
         hint.setObjectName("navHint")
         layout.addStretch(1)
         layout.addWidget(hint)
 
-        self.btn_print = RibbonButton("打印", "print", compact=True)
+        self.btn_print = RibbonButton(t("打印"), "print", compact=True)
         self.btn_print.clicked.connect(self._print_current)
         layout.addWidget(self.btn_print)
+
+        # 语言切换：界面在启动时按语言一次性构建，切换后重启生效
+        self.btn_lang = QToolButton()
+        self.btn_lang.setObjectName("navLangBtn")
+        self.btn_lang.setText(t("语言"))
+        self.btn_lang.setCursor(Qt.PointingHandCursor)
+        lang_menu = QMenu(self.btn_lang)
+        # 两个选项各用自己的语言标注，任何界面下都能认出来
+        self.act_lang_zh = lang_menu.addAction("简体中文")
+        self.act_lang_en = lang_menu.addAction("English")
+        for action, lang in ((self.act_lang_zh, ZH), (self.act_lang_en, EN)):
+            action.setCheckable(True)
+            action.setChecked(current_language() == lang)
+            action.triggered.connect(lambda _=False, l=lang: self._set_language(l))
+        self.btn_lang.setMenu(lang_menu)
+        self.btn_lang.setPopupMode(QToolButton.InstantPopup)
+        layout.addWidget(self.btn_lang)
         return nav
+
+    def _set_language(self, lang: str) -> None:
+        if lang == current_language():
+            return
+        set_language(lang)
+        self.act_lang_zh.setChecked(lang == ZH)
+        self.act_lang_en.setChecked(lang == EN)
+        # 提示文案固定双语：切换瞬间界面还是旧语言，单语提示总有一半用户看不懂
+        QMessageBox.information(
+            self, "语言 / Language",
+            "语言设置已保存，重启应用后生效。\n"
+            "Language saved. Restart the app to apply.")
 
     def _build_band_stack(self) -> QScrollArea:
         self._band_stack = QStackedWidget()
@@ -199,7 +230,7 @@ class MainWindow(QMainWindow):
         self._side_stack.setCurrentIndex(workspace_index)
         self._center_stack.setCurrentIndex(workspace_index)
         self._sync_print()
-        self._show_status(f"当前模块：{self._active_module().title}")
+        self._show_status(t('当前模块：{}').format(self._active_module().title))
 
     # ---------- 打印 ----------
 
@@ -231,7 +262,7 @@ class MainWindow(QMainWindow):
                     count = files.total_pages()
                     text = os.path.basename(path)
                     if count:
-                        text += f" · 共 {count} 页"
+                        text += t(' · 共 {} 页').format(count)
         self.lbl_status_right.setText(text)
 
     def _print_current(self) -> None:

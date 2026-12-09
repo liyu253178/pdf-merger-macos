@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 
 from ..core.page_model import PageModel, PageRef, is_image, paper_size
 from ..core.watermark import parse_page_spec
+from ..i18n import t
 from .icons import svg_icon
 from .modules import Module, _stem
 from .ribbon import RibbonBand, RibbonButton, button_group
@@ -46,6 +47,11 @@ def _mm(pt: float) -> float:
     return pt * 25.4 / 72.0
 
 
+def _orientation_value(field: ChoiceField) -> str:
+    """方向下拉的显示文案 → core 用的内部值（纵向/横向）。"""
+    return "横向" if field.currentText() == t("横向") else "纵向"
+
+
 def _page_dims(model: PageModel, index: int) -> tuple[float, float]:
     w, h = model.page_size(index)
     if model.refs[index].rotation % 180:
@@ -56,14 +62,15 @@ def _page_dims(model: PageModel, index: int) -> tuple[float, float]:
 def _paper_label(model: PageModel, index: int) -> str:
     ref = model.refs[index]
     if ref.kind in ("blank", "image") and ref.paper:
+        # ref.orientation 存的是 core 的内部值（纵向/横向），只在显示时翻译
         orientation = ref.orientation
         if ref.rotation % 180:
             orientation = "横向" if orientation == "纵向" else "纵向"
-        return f"{ref.paper} · {orientation}"
+        return f"{ref.paper} · {t(orientation)}"
     try:
         w, h = _page_dims(model, index)
     except Exception:
-        return "A4 · 纵向"
+        return t("A4 · 纵向")
     # 常见纸张按短边/长边近似识别，识别不了就写「自定义」。
     short, long = sorted((w, h))
     paper = "A4"
@@ -75,7 +82,7 @@ def _paper_label(model: PageModel, index: int) -> str:
         paper = "Letter"
     elif abs(short - 612) < 20 and abs(long - 1008) < 24:
         paper = "Legal"
-    return f"{paper} · {'横向' if w > h else '纵向'}"
+    return f"{paper} · {t('横向') if w > h else t('纵向')}"
 
 
 @dataclass
@@ -115,9 +122,9 @@ class PageCardDelegate(QStyledItemDelegate):
         painter.drawRoundedRect(card, 8, 8)
 
         data: _ItemData | None = index.data(ROLE_REF)
-        badge = index.data(ROLE_BADGE) or "原件"
+        badge = index.data(ROLE_BADGE) or t("原件")
         num = index.data(ROLE_NUM) or (index.row() + 1)
-        paper = index.data(ROLE_PAPER) or "A4 · 纵向"
+        paper = index.data(ROLE_PAPER) or t("A4 · 纵向")
         kind = index.data(ROLE_KIND) or "original"
 
         # 顶部来源标签 + 选择圆圈
@@ -288,7 +295,7 @@ class PageActionPanel(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.setSpacing(2)
-        self.lbl_title = QLabel("第 1 页")
+        self.lbl_title = QLabel(t("第 1 页"))
         self.lbl_title.setObjectName("pageActionTitle")
         layout.addWidget(self.lbl_title)
         layout.addSpacing(6)
@@ -308,30 +315,30 @@ class PageActionPanel(QFrame):
             return btn
 
         self.btn_blank_before = action(
-            "在此页前插入空白页", "blank", lambda: self.module._insert_blank("before"))
+            t("在此页前插入空白页"), "blank", lambda: self.module._insert_blank("before"))
         self.btn_blank_after = action(
-            "在此页后插入空白页", "blank", lambda: self.module._insert_blank("after"))
-        self.btn_pdf = action("从 PDF 插入", "pdf", self.module._insert_pdf)
-        self.btn_image = action("从图片插入", "image", self.module._insert_image)
+            t("在此页后插入空白页"), "blank", lambda: self.module._insert_blank("after"))
+        self.btn_pdf = action(t("从 PDF 插入"), "pdf", self.module._insert_pdf)
+        self.btn_image = action(t("从图片插入"), "image", self.module._insert_image)
         layout.addSpacing(3)
         line = QFrame()
         line.setFrameShape(QFrame.HLine)
         line.setStyleSheet("color:#EDF0F4;")
         layout.addWidget(line)
-        self.btn_copy = action("复制此页", "copy", self.module.copy_pages)
-        self.btn_left = action("左转 90°", "rotate_left",
+        self.btn_copy = action(t("复制此页"), "copy", self.module.copy_pages)
+        self.btn_left = action(t("左转 90°"), "rotate_left",
                                lambda: self.module.rotate_pages(-90))
-        self.btn_right = action("右转 90°", "rotate_right",
+        self.btn_right = action(t("右转 90°"), "rotate_right",
                                 lambda: self.module.rotate_pages(90))
         layout.addSpacing(3)
-        self.btn_delete = action("删除此页", "remove", self.module.delete_pages,
+        self.btn_delete = action(t("删除此页"), "remove", self.module.delete_pages,
                                  danger=True)
         layout.addStretch(1)
 
     def set_context(self, index: int, selected_count: int) -> None:
-        text = f"第 {index + 1} 页" if index >= 0 else "页面操作"
+        text = t('第 {} 页').format(index + 1) if index >= 0 else t("页面操作")
         if selected_count > 1:
-            text += f" · 已选 {selected_count} 页"
+            text += t(' · 已选 {} 页').format(selected_count)
         self.lbl_title.setText(text)
 
 
@@ -350,11 +357,11 @@ class GridView(QWidget):
         head = QHBoxLayout(self.header)
         head.setContentsMargins(12, 7, 12, 7)
         head.setSpacing(7)
-        self.title = QLabel("页面")
+        self.title = QLabel(t("页面"))
         self.title.setObjectName("pageTitle")
-        self.meta = QLabel("共 0 页")
+        self.meta = QLabel(t("共 0 页"))
         self.meta.setObjectName("pageMeta")
-        self.dirty = QLabel("● 未导出的更改")
+        self.dirty = QLabel(t("● 未导出的更改"))
         self.dirty.setObjectName("pageDirty")
         self.dirty.setVisible(False)
         head.addWidget(self.title)
@@ -362,12 +369,12 @@ class GridView(QWidget):
         head.addWidget(self.dirty)
         head.addStretch(1)
         self.chip_grid = QToolButton()
-        self.chip_grid.setText("网格")
+        self.chip_grid.setText(t("网格"))
         self.chip_grid.setCheckable(True)
         self.chip_grid.setChecked(True)
         self.chip_grid.setProperty("chip", "true")
         self.chip_single = QToolButton()
-        self.chip_single.setText("单页")
+        self.chip_single.setText(t("单页"))
         self.chip_single.setCheckable(True)
         self.chip_single.setProperty("chip", "true")
         self.chip_grid.clicked.connect(lambda: module.set_view("grid"))
@@ -381,7 +388,7 @@ class GridView(QWidget):
         self.btn_zoom_out.setProperty("pager", "true")
         self.btn_zoom_out.clicked.connect(lambda: module.grid_zoom(-1))
         self.lbl_zoom = QToolButton()
-        self.lbl_zoom.setText("适应")
+        self.lbl_zoom.setText(t("适应"))
         self.lbl_zoom.setProperty("zoomLabel", "true")
         self.lbl_zoom.clicked.connect(lambda: module.grid_fit())
         self.btn_zoom_in = QToolButton()
@@ -509,7 +516,7 @@ class SinglePageCanvas(QWidget):
         painter.fillRect(self.rect(), QColor("#F6F8FB"))
         if self._pixmap.isNull():
             painter.setPen(QColor("#9AA3B2"))
-            painter.drawText(self.rect(), Qt.AlignCenter, "正在渲染页面…")
+            painter.drawText(self.rect(), Qt.AlignCenter, t("正在渲染页面…"))
             return
         target = self._page_target()
         painter.setPen(Qt.NoPen)
@@ -539,12 +546,12 @@ class SingleView(QWidget):
         head = QHBoxLayout(header)
         head.setContentsMargins(12, 7, 12, 7)
         head.setSpacing(8)
-        self.title = QLabel("单页视图")
+        self.title = QLabel(t("单页视图"))
         self.title.setObjectName("pageTitle")
         self.meta = QLabel("")
         self.meta.setObjectName("pageMeta")
         self.btn_back = QToolButton()
-        self.btn_back.setText("返回网格")
+        self.btn_back.setText(t("返回网格"))
         self.btn_back.setIcon(svg_icon("grid"))
         self.btn_back.setIconSize(QSize(14, 14))
         self.btn_back.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
@@ -561,7 +568,7 @@ class SingleView(QWidget):
         self.btn_zoom_out.setProperty("pager", "true")
         self.btn_zoom_out.clicked.connect(lambda: module.single_zoom(-1))
         self.lbl_zoom = QToolButton()
-        self.lbl_zoom.setText("适应")
+        self.lbl_zoom.setText(t("适应"))
         self.lbl_zoom.setProperty("zoomLabel", "true")
         self.lbl_zoom.clicked.connect(lambda: module.single_fit())
         self.btn_zoom_in = QToolButton()
@@ -604,12 +611,12 @@ class SingleView(QWidget):
         b = QHBoxLayout(bar)
         b.setContentsMargins(8, 3, 8, 3)
         b.setSpacing(2)
-        self.btn_left = self._action("左转", "rotate_left",
+        self.btn_left = self._action(t("左转"), "rotate_left",
                                      lambda: module.rotate_pages(-90))
-        self.btn_right = self._action("右转", "rotate_right",
+        self.btn_right = self._action(t("右转"), "rotate_right",
                                       lambda: module.rotate_pages(90))
-        self.btn_copy = self._action("复制", "copy", module.copy_pages)
-        self.btn_delete = self._action("删除", "remove", module.delete_pages,
+        self.btn_copy = self._action(t("复制"), "copy", module.copy_pages)
+        self.btn_delete = self._action(t("删除"), "remove", module.delete_pages,
                                        danger=True)
         for btn in (self.btn_left, self.btn_right, self.btn_copy, self.btn_delete):
             b.addWidget(btn)
@@ -645,9 +652,9 @@ class PageWorkspace(QWidget):
         self.single_view = SingleView(module)
         self.empty = EmptyState(
             "page",
-            "打开一个 PDF，开始整理页面",
-            "支持删除、插入、拖拽排序、旋转和复制页面；原 PDF 不会被修改。",
-            "打开 PDF",
+            t("打开一个 PDF，开始整理页面"),
+            t("支持删除、插入、拖拽排序、旋转和复制页面；原 PDF 不会被修改。"),
+            t("打开 PDF"),
         )
         self.empty.setMinimumSize(520, 320)
         self.empty.action.connect(module.add_files)
@@ -678,7 +685,7 @@ class PageWorkspace(QWidget):
 #  对话框
 # --------------------------------------------------------------------------- #
 
-def _dialog_buttons(cancel_text="取消", ok_text="确定", danger=False):
+def _dialog_buttons(cancel_text=t("取消"), ok_text=t("确定"), danger=False):
     row = QHBoxLayout()
     row.addStretch(1)
     cancel = QPushButton(cancel_text)
@@ -693,23 +700,23 @@ def _dialog_buttons(cancel_text="取消", ok_text="确定", danger=False):
 class InsertBlankDialog(QDialog):
     def __init__(self, page_index: int, page_count: int, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("插入空白页")
+        self.setWindowTitle(t("插入空白页"))
         self.setModal(True)
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
-        title = QLabel("插入空白页")
+        title = QLabel(t("插入空白页"))
         title.setObjectName("dialogTitle")
         layout.addWidget(title)
         form = QHBoxLayout()
         form.setSpacing(12)
         self.count = Stepper(1, 20, 1)
-        self.paper = ChoiceField("纸张", ["A4", "A3", "A5", "Letter", "Legal"], "A4")
-        self.orientation = ChoiceField("方向", ["纵向", "横向"], "纵向")
-        self.position = ChoiceField("插入位置", self._positions(page_index, page_count),
+        self.paper = ChoiceField(t("纸张"), ["A4", "A3", "A5", "Letter", "Legal"], "A4")
+        self.orientation = ChoiceField(t("方向"), [t("纵向"), t("横向")], t("纵向"))
+        self.position = ChoiceField(t("插入位置"), self._positions(page_index, page_count),
                                     self._positions(page_index, page_count)[1])
-        form.addWidget(self._field("张数", self.count))
+        form.addWidget(self._field(t("张数"), self.count))
         form.addWidget(self.paper)
         form.addWidget(self.orientation)
         form.addWidget(self.position, 1)
@@ -720,7 +727,7 @@ class InsertBlankDialog(QDialog):
         self.preview.setMinimumSize(260, 150)
         self.preview.setAlignment(Qt.AlignCenter)
         layout.addWidget(self.preview)
-        buttons, cancel, ok = _dialog_buttons(ok_text="插入")
+        buttons, cancel, ok = _dialog_buttons(ok_text=t("插入"))
         self._buttons = (cancel, ok)
         self._ok = ok
         layout.addLayout(buttons)
@@ -733,7 +740,7 @@ class InsertBlankDialog(QDialog):
 
     def _update_preview(self) -> None:
         width, height = paper_size(self.paper.currentText(),
-                                   self.orientation.currentText())
+                                   _orientation_value(self.orientation))
         pix = QPixmap(280, 160)
         pix.fill(QColor("#F7F8FA"))
         painter = QPainter(pix)
@@ -746,15 +753,15 @@ class InsertBlankDialog(QDialog):
         painter.setBrush(QColor("#FFFFFF"))
         painter.drawRect(target)
         painter.setPen(QColor("#9AA3B2"))
-        painter.drawText(target, Qt.AlignCenter, "空白页")
+        painter.drawText(target, Qt.AlignCenter, t("空白页"))
         painter.end()
         self.preview.setPixmap(pix)
-        self._ok.setText(f"插入 {self.count.value()} 页")
+        self._ok.setText(t('插入 {} 页').format(self.count.value()))
 
     @staticmethod
     def _positions(page_index: int, page_count: int) -> list[str]:
         n = min(max(page_index + 1, 1), max(page_count, 1))
-        return [f"第 {n} 页之前", f"第 {n} 页之后", "文档末尾"]
+        return [t('第 {} 页之前').format(n), t('第 {} 页之后').format(n), t("文档末尾")]
 
     @staticmethod
     def _field(label: str, widget: QWidget) -> QWidget:
@@ -771,29 +778,29 @@ class InsertBlankDialog(QDialog):
     def values(self):
         pos = self.position.currentText()
         return self.count.value(), self.paper.currentText(), \
-            self.orientation.currentText(), pos
+            _orientation_value(self.orientation), pos
 
 
 class InsertPdfDialog(QDialog):
     def __init__(self, path: str, page_index: int, page_count: int, parent=None):
         super().__init__(parent)
         self.path = path
-        self.setWindowTitle("从 PDF 插入页面")
+        self.setWindowTitle(t("从 PDF 插入页面"))
         self.setModal(True)
         self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(9)
-        title = QLabel("从 PDF 插入页面")
+        title = QLabel(t("从 PDF 插入页面"))
         title.setObjectName("dialogTitle")
         layout.addWidget(title)
         self.lbl_file = QLabel(os.path.basename(path))
         self.lbl_file.setObjectName("dialogFile")
         layout.addWidget(self.lbl_file)
         row = QHBoxLayout()
-        row.addWidget(QLabel("页面范围"))
-        self.edit_range = QLineEdit("全部")
-        self.edit_range.setPlaceholderText("例如 1-3,5")
+        row.addWidget(QLabel(t("页面范围")))
+        self.edit_range = QLineEdit(t("全部"))
+        self.edit_range.setPlaceholderText(t("例如 1-3,5"))
         row.addWidget(self.edit_range, 1)
         self.lbl_count = QLabel("")
         self.lbl_count.setObjectName("pageMeta")
@@ -806,11 +813,11 @@ class InsertPdfDialog(QDialog):
         self.preview_layout.setSpacing(8)
         self.preview_layout.addStretch(1)
         layout.addWidget(self.preview_strip)
-        self.position = ChoiceField("插入位置",
+        self.position = ChoiceField(t("插入位置"),
                                     InsertBlankDialog._positions(page_index, page_count),
                                     InsertBlankDialog._positions(page_index, page_count)[1])
         layout.addWidget(self.position)
-        buttons, cancel, ok = _dialog_buttons(ok_text="插入")
+        buttons, cancel, ok = _dialog_buttons(ok_text=t("插入"))
         self._ok = ok
         layout.addLayout(buttons)
         cancel.clicked.connect(self.reject)
@@ -822,13 +829,13 @@ class InsertPdfDialog(QDialog):
         try:
             with pymupdf.open(self.path) as doc:
                 picked = parse_page_spec(self.edit_range.text(), doc.page_count)
-            self.lbl_count.setText(f"将插入 {len(picked)} 页")
+            self.lbl_count.setText(t('将插入 {} 页').format(len(picked)))
             self.lbl_count.setStyleSheet("color:#2563EB;font-size:11px;")
-            self._ok.setText(f"插入 {len(picked)} 页")
+            self._ok.setText(t('插入 {} 页').format(len(picked)))
             self._render_thumbnails(picked)
         except Exception:
-            self.lbl_count.setText("页面范围无效")
-            self._ok.setText("插入")
+            self.lbl_count.setText(t("页面范围无效"))
+            self._ok.setText(t("插入"))
             self._render_thumbnails([])
 
     def _render_thumbnails(self, picked: list[int]) -> None:
@@ -838,7 +845,7 @@ class InsertPdfDialog(QDialog):
             if widget is not None:
                 widget.deleteLater()
         if not picked:
-            empty = QLabel("没有可插入的页面")
+            empty = QLabel(t("没有可插入的页面"))
             empty.setObjectName("dialogSub")
             self.preview_layout.addWidget(empty, 0, Qt.AlignCenter)
             self.preview_layout.addStretch(1)
@@ -875,7 +882,7 @@ class InsertPdfDialog(QDialog):
         self.preview_layout.addStretch(1)
 
     def values(self):
-        return self.edit_range.text().strip() or "全部", self.position.currentText()
+        return self.edit_range.text().strip() or t("全部"), self.position.currentText()
 
 
 class InsertImageDialog(QDialog):
@@ -883,14 +890,14 @@ class InsertImageDialog(QDialog):
                  parent=None):
         super().__init__(parent)
         self.paths = list(paths)
-        self.setWindowTitle("从图片插入页面")
+        self.setWindowTitle(t("从图片插入页面"))
         self.setModal(True)
         self.setMinimumWidth(660)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(9)
         head = QHBoxLayout()
-        title = QLabel("从图片插入页面")
+        title = QLabel(t("从图片插入页面"))
         title.setObjectName("dialogTitle")
         head.addWidget(title)
         head.addStretch(1)
@@ -908,7 +915,7 @@ class InsertImageDialog(QDialog):
         left.addWidget(self.list)
         add_row = QHBoxLayout()
         add_row.addStretch(1)
-        self.btn_add = QPushButton("+ 添加")
+        self.btn_add = QPushButton(t("+ 添加"))
         self.btn_add.setObjectName("dialogCancel")
         self.btn_add.clicked.connect(self._add_files)
         add_row.addWidget(self.btn_add)
@@ -918,7 +925,7 @@ class InsertImageDialog(QDialog):
         content = QHBoxLayout()
         content.setSpacing(12)
         content.addWidget(left_wrap, 1)
-        self.preview = QLabel("选择图片预览")
+        self.preview = QLabel(t("选择图片预览"))
         self.preview.setObjectName("dialogPreview")
         self.preview.setMinimumSize(230, 210)
         self.preview.setMaximumWidth(240)
@@ -927,19 +934,19 @@ class InsertImageDialog(QDialog):
         layout.addLayout(content)
         self.list.currentRowChanged.connect(self._update_preview)
         form = QHBoxLayout()
-        self.paper = ChoiceField("纸张", ["A4", "A3", "A5", "Letter", "Legal"], "A4")
-        self.orientation = ChoiceField("方向", ["纵向", "横向"], "纵向")
-        self.position = ChoiceField("插入位置",
+        self.paper = ChoiceField(t("纸张"), ["A4", "A3", "A5", "Letter", "Legal"], "A4")
+        self.orientation = ChoiceField(t("方向"), [t("纵向"), t("横向")], t("纵向"))
+        self.position = ChoiceField(t("插入位置"),
                                     InsertBlankDialog._positions(page_index, page_count),
                                     InsertBlankDialog._positions(page_index, page_count)[1])
         form.addWidget(self.paper)
         form.addWidget(self.orientation)
         form.addWidget(self.position, 1)
         layout.addLayout(form)
-        self.chk_fit = QCheckBox("适应页面（保持比例）")
+        self.chk_fit = QCheckBox(t("适应页面（保持比例）"))
         self.chk_fit.setChecked(True)
         layout.addWidget(self.chk_fit)
-        buttons, cancel, ok = _dialog_buttons(ok_text="插入")
+        buttons, cancel, ok = _dialog_buttons(ok_text=t("插入"))
         self._ok = ok
         layout.addLayout(buttons)
         cancel.clicked.connect(self.reject)
@@ -948,8 +955,8 @@ class InsertImageDialog(QDialog):
 
     def _add_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "添加图片", "",
-            "图片文件 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp *.jfif)")
+            self, t("添加图片"), "",
+            t("图片文件 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp *.jfif)"))
         changed = False
         for path in paths:
             if path and path not in self.paths:
@@ -965,7 +972,7 @@ class InsertImageDialog(QDialog):
         for path in self.paths:
             pm = QPixmap(path)
             if pm.isNull():
-                meta = f"{os.path.splitext(path)[1][1:].upper()} · 无法预览"
+                meta = t('{} · 无法预览').format(os.path.splitext(path)[1][1:].upper())
                 icon = QIcon()
             else:
                 meta = f"{pm.width()} × {pm.height()} · {os.path.splitext(path)[1][1:].upper()}"
@@ -982,17 +989,17 @@ class InsertImageDialog(QDialog):
         self._refresh_count()
 
     def _refresh_count(self) -> None:
-        self.count_label.setText(f"{len(self.paths)} 张图片")
-        self._ok.setText(f"插入 {len(self.paths)} 页")
+        self.count_label.setText(t('{} 张图片').format(len(self.paths)))
+        self._ok.setText(t('插入 {} 页').format(len(self.paths)))
         self._ok.setEnabled(bool(self.paths))
 
     def _update_preview(self, row: int) -> None:
         if not (0 <= row < len(self.paths)):
-            self.preview.setText("选择图片预览")
+            self.preview.setText(t("选择图片预览"))
             return
         pm = QPixmap(self.paths[row])
         if pm.isNull():
-            self.preview.setText("图片预览")
+            self.preview.setText(t("图片预览"))
         else:
             self.preview.setPixmap(pm.scaled(220, 200, Qt.KeepAspectRatio,
                                              Qt.SmoothTransformation))
@@ -1000,14 +1007,14 @@ class InsertImageDialog(QDialog):
     def values(self):
         return [self.list.item(i).data(Qt.UserRole)
                 for i in range(self.list.count())], \
-            self.paper.currentText(), self.orientation.currentText(), \
+            self.paper.currentText(), _orientation_value(self.orientation), \
             self.position.currentText()
 
 
 class DeleteConfirmDialog(QDialog):
     def __init__(self, indices: list[int], parent=None):
         super().__init__(parent)
-        self.setWindowTitle("删除页面")
+        self.setWindowTitle(t("删除页面"))
         self.setModal(True)
         self.setMinimumWidth(500)
         layout = QVBoxLayout(self)
@@ -1017,7 +1024,7 @@ class DeleteConfirmDialog(QDialog):
         icon = QLabel()
         icon.setPixmap(svg_icon("warning").pixmap(QSize(26, 26)))
         head.addWidget(icon, 0, Qt.AlignTop)
-        title = QLabel(f"删除 {len(indices)} 页？")
+        title = QLabel(t('删除 {} 页？').format(len(indices)))
         title.setObjectName("dialogTitle")
         head.addWidget(title, 1)
         layout.addLayout(head)
@@ -1027,8 +1034,8 @@ class DeleteConfirmDialog(QDialog):
         nv.setContentsMargins(12, 9, 12, 9)
         nv.setSpacing(6)
         for icon_name, text in (
-            ("undo", "删除后可以在导出前用 ⌘Z 撤销。"),
-            ("shield", "原文件不会被修改。"),
+            ("undo", t("删除后可以在导出前用 ⌘Z 撤销。")),
+            ("shield", t("原文件不会被修改。")),
         ):
             row = QHBoxLayout()
             ico = QLabel()
@@ -1038,14 +1045,14 @@ class DeleteConfirmDialog(QDialog):
             nv.addLayout(row)
         layout.addWidget(note)
         chips = QHBoxLayout()
-        chips.addWidget(QLabel("将删除"))
+        chips.addWidget(QLabel(t("将删除")))
         for i in indices[:8]:
-            chip = QLabel(f"第 {i + 1} 页")
+            chip = QLabel(t('第 {} 页').format(i + 1))
             chip.setObjectName("deleteChip")
             chips.addWidget(chip)
         chips.addStretch(1)
         layout.addLayout(chips)
-        buttons, cancel, ok = _dialog_buttons(ok_text="删除", danger=True)
+        buttons, cancel, ok = _dialog_buttons(ok_text=t("删除"), danger=True)
         layout.addLayout(buttons)
         cancel.clicked.connect(self.reject)
         ok.clicked.connect(self.accept)
@@ -1058,7 +1065,7 @@ class UnsavedDialog(QDialog):
                  rotations: int, parent=None):
         super().__init__(parent)
         self.choice = "cancel"
-        self.setWindowTitle("当前整理结果尚未导出")
+        self.setWindowTitle(t("当前整理结果尚未导出"))
         self.setModal(True)
         self.setMinimumWidth(540)
         layout = QVBoxLayout(self)
@@ -1068,13 +1075,12 @@ class UnsavedDialog(QDialog):
         icon = QLabel()
         icon.setPixmap(svg_icon("warning").pixmap(QSize(30, 30)))
         head.addWidget(icon, 0, Qt.AlignTop)
-        title = QLabel("当前整理结果尚未导出")
+        title = QLabel(t("当前整理结果尚未导出"))
         title.setObjectName("dialogTitle")
         head.addWidget(title, 1)
         layout.addLayout(head)
         text = QLabel(
-            f"{os.path.basename(path)} 的页面增删、排序或旋转改动还没有导出。"
-            "打开其他文件后，这些改动将丢失。"
+            t('{} 的页面增删、排序或旋转改动还没有导出。打开其他文件后，这些改动将丢失。').format(os.path.basename(path))
         )
         text.setObjectName("dialogSub")
         text.setWordWrap(True)
@@ -1090,22 +1096,22 @@ class UnsavedDialog(QDialog):
         info.setSpacing(1)
         name = QLabel(os.path.basename(path))
         name.setObjectName("detectTitle")
-        meta = QLabel(f"{page_count} 页 · 含 {rotations} 次旋转")
+        meta = QLabel(t('{} 页 · 含 {} 次旋转').format(page_count, rotations))
         meta.setObjectName("detectMeta")
         info.addWidget(name)
         info.addWidget(meta)
         row.addLayout(info, 1)
-        tag = QLabel("未导出")
+        tag = QLabel(t("未导出"))
         tag.setObjectName("unsavedTag")
         row.addWidget(tag)
         layout.addWidget(card)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        cancel = QPushButton("取消")
+        cancel = QPushButton(t("取消"))
         cancel.setObjectName("dialogCancel")
-        discard = QPushButton("放弃更改")
+        discard = QPushButton(t("放弃更改"))
         discard.setObjectName("dialogDangerOutline")
-        export = QPushButton("先导出再打开")
+        export = QPushButton(t("先导出再打开"))
         export.setObjectName("dialogPrimary")
         cancel.clicked.connect(lambda: self._done("cancel"))
         discard.clicked.connect(lambda: self._done("discard"))
@@ -1123,7 +1129,7 @@ class UnsavedDialog(QDialog):
 class ExportDoneDialog(QDialog):
     def __init__(self, path: str, page_count: int, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("导出成功")
+        self.setWindowTitle(t("导出成功"))
         self.setModal(True)
         self.setMinimumWidth(470)
         layout = QVBoxLayout(self)
@@ -1135,7 +1141,7 @@ class ExportDoneDialog(QDialog):
         icon.setStyleSheet("background:#E8F7F1; border-radius:24px;")
         icon.setPixmap(svg_icon("check_green").pixmap(QSize(28, 28)))
         layout.addWidget(icon)
-        title = QLabel(f"已导出 {page_count} 页")
+        title = QLabel(t('已导出 {} 页').format(page_count))
         title.setObjectName("dialogTitle")
         layout.addWidget(title)
         card = QFrame()
@@ -1151,9 +1157,9 @@ class ExportDoneDialog(QDialog):
         name.setObjectName("detectTitle")
         try:
             size = os.path.getsize(path) / 1024 / 1024
-            meta_text = f"{page_count} 页 · {size:.1f} MB · 已保存到「{os.path.dirname(path)}」"
+            meta_text = t('{} 页 · {:.1f} MB · 已保存到「{}」').format(page_count, size, os.path.dirname(path))
         except OSError:
-            meta_text = f"{page_count} 页"
+            meta_text = t('{} 页').format(page_count)
         meta = QLabel(meta_text)
         meta.setObjectName("detectMeta")
         meta.setWordWrap(True)
@@ -1162,15 +1168,15 @@ class ExportDoneDialog(QDialog):
         info.addWidget(meta)
         row.addLayout(info, 1)
         layout.addWidget(card)
-        note = QLabel("原文件没有被修改，导出结果是另一个新文件。")
+        note = QLabel(t("原文件没有被修改，导出结果是另一个新文件。"))
         note.setObjectName("dialogSub")
         layout.addWidget(note)
         buttons = QHBoxLayout()
         buttons.addStretch(1)
-        reveal = QPushButton("在访达中显示")
+        reveal = QPushButton(t("在访达中显示"))
         reveal.setObjectName("dialogCancel")
         reveal.clicked.connect(lambda: self._reveal(path))
-        ok = QPushButton("好")
+        ok = QPushButton(t("好"))
         ok.setObjectName("dialogPrimary")
         ok.clicked.connect(self.accept)
         buttons.addWidget(reveal)
@@ -1190,10 +1196,10 @@ class ExportDoneDialog(QDialog):
 # --------------------------------------------------------------------------- #
 
 class PageModule(Module):
-    title = "页面管理"
+    title = t("页面管理")
     accept_images = False
-    empty_hint = "尚未添加 PDF"
-    accept_filter = "PDF 文件 (*.pdf)"
+    empty_hint = t("尚未添加 PDF")
+    accept_filter = t("PDF 文件 (*.pdf)")
     layer_show_index = False
     layer_trailing = "eye"
     layer_source_note = ""
@@ -1215,7 +1221,7 @@ class PageModule(Module):
         self._build_shortcuts()
         self._update_empty_state()
         self._sync_buttons()
-        self._emit_status("添加 PDF 后可以删除、插入、拖拽排序、旋转和复制页面")
+        self._emit_status(t("添加 PDF 后可以删除、插入、拖拽排序、旋转和复制页面"))
 
     # ---------- 侧栏 ----------
 
@@ -1238,10 +1244,10 @@ class PageModule(Module):
         icon = QLabel()
         icon.setPixmap(svg_icon("page").pixmap(QSize(30, 30)))
         icon.setAlignment(Qt.AlignCenter)
-        title = QLabel("尚未添加 PDF")
+        title = QLabel(t("尚未添加 PDF"))
         title.setObjectName("sideEmptyTitle")
         title.setAlignment(Qt.AlignCenter)
-        sub = QLabel("点上方「添加 PDF」导入")
+        sub = QLabel(t("点上方「添加 PDF」导入"))
         sub.setObjectName("sideEmptySub")
         sub.setAlignment(Qt.AlignCenter)
         ev.addWidget(icon)
@@ -1257,13 +1263,14 @@ class PageModule(Module):
         pv = QVBoxLayout(self._page_info)
         pv.setContentsMargins(7, 7, 7, 7)
         pv.setSpacing(2)
-        t = QLabel("当前页")
-        t.setObjectName("sidePageInfoTitle")
+        # 局部变量不能叫 t：会遮蔽翻译函数
+        title = QLabel(t("当前页"))
+        title.setObjectName("sidePageInfoTitle")
         self._lbl_current_page = QLabel("")
         self._lbl_current_page.setObjectName("sidePageInfoMain")
         self._lbl_current_size = QLabel("")
         self._lbl_current_size.setObjectName("sidePageInfoSub")
-        pv.addWidget(t)
+        pv.addWidget(title)
         pv.addWidget(self._lbl_current_page)
         pv.addWidget(self._lbl_current_size)
         self._side_stack.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
@@ -1311,7 +1318,7 @@ class PageModule(Module):
             model = PageModel()
             model.load(path)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self.center, "无法打开 PDF", str(exc))
+            QMessageBox.critical(self.center, t("无法打开 PDF"), str(exc))
             return
         self._models[path] = model
         self.files.add_paths([path])
@@ -1319,7 +1326,7 @@ class PageModule(Module):
 
     def add_files(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
-            self.center, "打开 PDF", "", "PDF 文件 (*.pdf)")
+            self.center, t("打开 PDF"), "", t("PDF 文件 (*.pdf)"))
         if not paths:
             return
         for path in paths:
@@ -1355,7 +1362,7 @@ class PageModule(Module):
                 model.load(path)
                 self._models[path] = model
             except Exception as exc:  # noqa: BLE001
-                QMessageBox.critical(self.center, "无法打开 PDF", str(exc))
+                QMessageBox.critical(self.center, t("无法打开 PDF"), str(exc))
                 self._restore_sidebar_focus()
                 return False
         self._active_path = path
@@ -1374,7 +1381,7 @@ class PageModule(Module):
         self._update_empty_state()
         self._sync_buttons()
         self._emit_status(
-            f"正在整理 {os.path.basename(path)} · 原文件不会被修改")
+            t('正在整理 {} · 原文件不会被修改').format(os.path.basename(path)))
         return True
 
     def _restore_sidebar_focus(self) -> None:
@@ -1398,7 +1405,7 @@ class PageModule(Module):
 
     def _on_layer_activated(self, path: str) -> None:
         if self.files.is_result(path):
-            self._emit_status("导出的结果图层已置顶；双击源文档继续整理页面")
+            self._emit_status(t("导出的结果图层已置顶；双击源文档继续整理页面"))
             return
         if path != self._active_path:
             self._activate_path(path)
@@ -1411,7 +1418,7 @@ class PageModule(Module):
     def _update_layer_notes(self) -> None:
         for path in self._source_items():
             if path == self._active_path and self.model is not None:
-                note = f"{self.model.count} 页 · 编辑中"
+                note = t('{} 页 · 编辑中').format(self.model.count)
             else:
                 note = self.files._note_for(path)
             self.files.set_note(path, note)
@@ -1439,17 +1446,17 @@ class PageModule(Module):
         if hasattr(self, "_side_empty"):
             self._side_empty.setVisible(not has)
         self.lbl_count.setText(
-            f"{len(self._source_items())} 个文档" if has else self.empty_hint)
+            t('{} 个文档').format(len(self._source_items())) if has else self.empty_hint)
         if not has:
             self.workspace.grid_view.grid.clear()
-            self.workspace.grid_view.meta.setText("共 0 页")
+            self.workspace.grid_view.meta.setText(t("共 0 页"))
             self.workspace.grid_view.dirty.setVisible(False)
             self.workspace.show_empty()
             self._page_info.setVisible(False)
         else:
             self.lbl_count.setText(
-                f"{len(self._source_items())} 个文档"
-                + (f" · {self.model.count} 页" if self.model else ""))
+                t('{} 个文档').format(len(self._source_items()))
+                + (t(' · {} 页').format(self.model.count) if self.model else ""))
             if self._view == "single":
                 self.workspace.show_single()
             else:
@@ -1459,7 +1466,7 @@ class PageModule(Module):
         selected = [p for p in self.files.selected_paths()
                     if not self.files.is_result(p)]
         if not selected:
-            QMessageBox.information(self.center, "提示", "请先在左侧选中要移除的文档。")
+            QMessageBox.information(self.center, t("提示"), t("请先在左侧选中要移除的文档。"))
             return
         if self._active_path in selected and self.model is not None and self.model.changed:
             dlg = UnsavedDialog(
@@ -1560,7 +1567,7 @@ class PageModule(Module):
             item.setData(ROLE_PAPER, _paper_label(model, i))
             item.setData(ROLE_KIND, ref.kind)
             item.setSizeHint(QSize(188, 266))
-            item.setToolTip(f"第 {i + 1} 页 · {_paper_label(model, i)}")
+            item.setToolTip(t('第 {} 页 · {}').format(i + 1, _paper_label(model, i)))
             grid.addItem(item)
         grid.blockSignals(False)
         idx = current if current is not None else (select[0] if select else 0)
@@ -1594,18 +1601,18 @@ class PageModule(Module):
         model = self.model
         grid_view = self.workspace.grid_view
         if model is None:
-            grid_view.meta.setText("共 0 页")
+            grid_view.meta.setText(t("共 0 页"))
             grid_view.dirty.setVisible(False)
             return
         selected = len(self._selected_indices())
-        text = f"共 {model.count} 页"
+        text = t('共 {} 页').format(model.count)
         if selected:
-            text += f"  |  已选 {selected} 页"
+            text += t('  |  已选 {} 页').format(selected)
         grid_view.meta.setText(text)
         grid_view.dirty.setVisible(model.changed)
         single_meta = self.workspace.single_view.meta
         idx = self._current_index()
-        single_meta.setText(f"第 {idx + 1} 页 / 共 {model.count} 页")
+        single_meta.setText(t('第 {} 页 / 共 {} 页').format(idx + 1, model.count))
         self.workspace.single_view.page_label.setText(
             f"{idx + 1} / {model.count}")
         self.workspace.single_view.btn_prev.setEnabled(idx > 0)
@@ -1614,7 +1621,7 @@ class PageModule(Module):
             ref = model.refs[idx]
             w, h = _page_dims(model, idx)
             paper = _paper_label(model, idx)
-            self._lbl_current_page.setText(f"第 {idx + 1} 页 · {paper}")
+            self._lbl_current_page.setText(t('第 {} 页 · {}').format(idx + 1, paper))
             self._lbl_current_size.setText(
                 f"{_mm(w):.0f} × {_mm(h):.0f} mm · {ref.rotation}°")
 
@@ -1651,7 +1658,7 @@ class PageModule(Module):
             return
         if model.move(source, target):
             self._refresh_grid(select=[target], current=target)
-            self._emit_status(f"已把第 {source + 1} 页移动到第 {target + 1} 页")
+            self._emit_status(t('已把第 {} 页移动到第 {} 页').format(source + 1, target + 1))
             self._sync_buttons()
 
     def _grid_context_menu(self, pos: QPoint) -> None:
@@ -1661,12 +1668,12 @@ class PageModule(Module):
         if item is not None:
             self.workspace.grid_view.grid.setCurrentItem(item)
         menu = QMenu(self.center)
-        act_insert = menu.addAction("插入页面…")
-        act_copy = menu.addAction("复制此页")
-        act_left = menu.addAction("左转 90°")
-        act_right = menu.addAction("右转 90°")
+        act_insert = menu.addAction(t("插入页面…"))
+        act_copy = menu.addAction(t("复制此页"))
+        act_left = menu.addAction(t("左转 90°"))
+        act_right = menu.addAction(t("右转 90°"))
         menu.addSeparator()
-        act_delete = menu.addAction("删除此页")
+        act_delete = menu.addAction(t("删除此页"))
         act_insert.triggered.connect(self._insert_menu)
         act_copy.triggered.connect(self.copy_pages)
         act_left.triggered.connect(lambda: self.rotate_pages(-90))
@@ -1699,7 +1706,7 @@ class PageModule(Module):
             return
         idx = self._current_index()
         w, h = _page_dims(model, idx)
-        self._lbl_current_page.setText(f"第 {idx + 1} 页 · {_paper_label(model, idx)}")
+        self._lbl_current_page.setText(t('第 {} 页 · {}').format(idx + 1, _paper_label(model, idx)))
         self._lbl_current_size.setText(
             f"{_mm(w):.0f} × {_mm(h):.0f} mm · {model.refs[idx].rotation}°")
 
@@ -1717,7 +1724,7 @@ class PageModule(Module):
         self.workspace.single_view.canvas.set_pixmap(pm)
         self.workspace.single_view.canvas.set_zoom(self._single_zoom)
         self.workspace.single_view.lbl_zoom.setText(
-            "适应" if self._single_zoom is None
+            t("适应") if self._single_zoom is None
             else f"{self._single_zoom * 100:.0f}%")
         self._update_header()
         self._update_page_info()
@@ -1731,13 +1738,13 @@ class PageModule(Module):
         self._single_zoom = current if current != 1.0 else None
         self.workspace.single_view.canvas.set_zoom(self._single_zoom)
         self.workspace.single_view.lbl_zoom.setText(
-            "适应" if self._single_zoom is None
+            t("适应") if self._single_zoom is None
             else f"{self._single_zoom * 100:.0f}%")
 
     def single_fit(self) -> None:
         self._single_zoom = None
         self.workspace.single_view.canvas.set_zoom(None)
-        self.workspace.single_view.lbl_zoom.setText("适应")
+        self.workspace.single_view.lbl_zoom.setText(t("适应"))
 
     def grid_zoom(self, step: int) -> None:
         self._grid_scale = min(1.35, max(0.8, self._grid_scale + step * 0.1))
@@ -1747,7 +1754,7 @@ class PageModule(Module):
             item = self.workspace.grid_view.grid.item(i)
             item.setSizeHint(QSize(size, int(232 * self._grid_scale)))
         self.workspace.grid_view.lbl_zoom.setText(
-            "适应" if abs(self._grid_scale - 1.0) < 0.01
+            t("适应") if abs(self._grid_scale - 1.0) < 0.01
             else f"{self._grid_scale * 100:.0f}%")
 
     def grid_fit(self) -> None:
@@ -1768,11 +1775,11 @@ class PageModule(Module):
             return
         selected = self._selected_indices()
         if not selected:
-            QMessageBox.information(self.center, "提示", "请先选中要删除的页面。")
+            QMessageBox.information(self.center, t("提示"), t("请先选中要删除的页面。"))
             return
         if len(selected) >= model.count:
-            QMessageBox.warning(self.center, "至少保留一页",
-                                "页面管理至少需要保留一页；可以删除部分页面后再导出。")
+            QMessageBox.warning(self.center, t("至少保留一页"),
+                                t("页面管理至少需要保留一页；可以删除部分页面后再导出。"))
             return
         dlg = DeleteConfirmDialog(selected, self.center)
         if dlg.exec() != QDialog.Accepted:
@@ -1781,7 +1788,7 @@ class PageModule(Module):
         if model.remove(selected):
             next_idx = min(idx, model.count - 1)
             self._refresh_grid(select=[next_idx], current=next_idx)
-            self._emit_status(f"已删除 {len(selected)} 页；⌘Z 可撤销")
+            self._emit_status(t('已删除 {} 页；⌘Z 可撤销').format(len(selected)))
             self._sync_buttons()
 
     def copy_pages(self) -> None:
@@ -1794,7 +1801,7 @@ class PageModule(Module):
         added = model.duplicate(selected)
         if added:
             self._refresh_grid(select=[added[0]], current=added[0])
-            self._emit_status(f"已复制 {len(added)} 页")
+            self._emit_status(t('已复制 {} 页').format(len(added)))
             self._sync_buttons()
 
     def rotate_pages(self, degrees: int) -> None:
@@ -1805,7 +1812,7 @@ class PageModule(Module):
         if model.rotate(selected, degrees):
             self._refresh_grid(select=selected,
                                current=self._current_index())
-            self._emit_status(f"已旋转 {len(selected)} 页 {abs(degrees)}°")
+            self._emit_status(t('已旋转 {} 页 {}°').format(len(selected), abs(degrees)))
             self._sync_buttons()
 
     def select_all_pages(self) -> None:
@@ -1825,14 +1832,14 @@ class PageModule(Module):
         if model is None:
             return
         text, ok = QInputDialog.getText(
-            self.center, "选择范围", "输入页码范围（例如 1-3,5）：",
+            self.center, t("选择范围"), t("输入页码范围（例如 1-3,5）："),
             QLineEdit.Normal, "")
         if not ok or not text.strip():
             return
         try:
             indices = parse_page_spec(text, model.count)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(self.center, "页码无效", str(exc))
+            QMessageBox.warning(self.center, t("页码无效"), str(exc))
             return
         grid = self.workspace.grid_view.grid
         grid.clearSelection()
@@ -1849,7 +1856,7 @@ class PageModule(Module):
         if model is None or not model.undo():
             return
         self._refresh_grid(select=[min(self._current_index(), model.count - 1)])
-        self._emit_status("已撤销")
+        self._emit_status(t("已撤销"))
         self._sync_buttons()
 
     def redo(self) -> None:
@@ -1857,7 +1864,7 @@ class PageModule(Module):
         if model is None or not model.redo():
             return
         self._refresh_grid(select=[min(self._current_index(), model.count - 1)])
-        self._emit_status("已重做")
+        self._emit_status(t("已重做"))
         self._sync_buttons()
 
     # ---------- 插入 ----------
@@ -1867,17 +1874,18 @@ class PageModule(Module):
         if model is None:
             return 0
         idx = self._current_index()
-        if position.startswith("第 ") and "之前" in position:
+        # 位置文案随界面语言变化（第 N 页之前 / Before page N），按关键词判断
+        if "之前" in position or position.startswith("Before page"):
             return idx
-        if position.startswith("第 ") and "之后" in position:
+        if "之后" in position or position.startswith("After page"):
             return idx + 1
         return model.count
 
     def _insert_menu(self) -> None:
         menu = QMenu(self.center)
-        act_pdf = menu.addAction("从 PDF 插入…")
-        act_image = menu.addAction("从图片插入…")
-        act_blank = menu.addAction("插入空白页…")
+        act_pdf = menu.addAction(t("从 PDF 插入…"))
+        act_image = menu.addAction(t("从图片插入…"))
+        act_blank = menu.addAction(t("插入空白页…"))
         act_pdf.triggered.connect(self._insert_pdf)
         act_image.triggered.connect(self._insert_image)
         act_blank.triggered.connect(lambda: self._insert_blank("after"))
@@ -1889,7 +1897,7 @@ class PageModule(Module):
         if model is None:
             return
         path, _ = QFileDialog.getOpenFileName(
-            self.center, "选择要插入的 PDF", "", "PDF 文件 (*.pdf)")
+            self.center, t("选择要插入的 PDF"), "", t("PDF 文件 (*.pdf)"))
         if not path:
             return
         dlg = InsertPdfDialog(path, self._current_index(), model.count, self.center)
@@ -1899,11 +1907,11 @@ class PageModule(Module):
         try:
             added = model.insert_pdf(path, self._insert_pos(position), pages)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self.center, "插入失败", str(exc))
+            QMessageBox.critical(self.center, t("插入失败"), str(exc))
             return
         if added:
             self._refresh_grid(select=added, current=added[0])
-            self._emit_status(f"已从 PDF 插入 {len(added)} 页")
+            self._emit_status(t('已从 PDF 插入 {} 页').format(len(added)))
             self._sync_buttons()
 
     def _insert_image(self, _checked=False) -> None:
@@ -1911,8 +1919,8 @@ class PageModule(Module):
         if model is None:
             return
         paths, _ = QFileDialog.getOpenFileNames(
-            self.center, "选择图片", "",
-            "图片 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)")
+            self.center, t("选择图片"), "",
+            t("图片 (*.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)"))
         if not paths:
             return
         dlg = InsertImageDialog(paths, self._current_index(), model.count, self.center)
@@ -1925,11 +1933,11 @@ class PageModule(Module):
             try:
                 added.append(model.insert_image(path, at + i, paper, orientation))
             except Exception as exc:  # noqa: BLE001
-                QMessageBox.critical(self.center, "插入失败", str(exc))
+                QMessageBox.critical(self.center, t("插入失败"), str(exc))
                 break
         if added:
             self._refresh_grid(select=added, current=added[0])
-            self._emit_status(f"已插入 {len(added)} 张图片页")
+            self._emit_status(t('已插入 {} 张图片页').format(len(added)))
             self._sync_buttons()
 
     def _insert_blank(self, where: str = "after", _checked=False) -> None:
@@ -1947,7 +1955,7 @@ class PageModule(Module):
                                    orientation, count)
         if added:
             self._refresh_grid(select=added, current=added[0])
-            self._emit_status(f"已插入 {len(added)} 张空白页")
+            self._emit_status(t('已插入 {} 张空白页').format(len(added)))
             self._sync_buttons()
 
     # ---------- 导出 ----------
@@ -1956,23 +1964,23 @@ class PageModule(Module):
         model = self.model
         if model is None:
             return False
-        source = self._active_path or "页面整理"
+        source = self._active_path or t("页面整理")
         default = os.path.join(os.path.dirname(source),
-                               f"{_stem(source)}_页面整理.pdf")
+                               t('{}_页面整理.pdf').format(_stem(source)))
         path, _ = QFileDialog.getSaveFileName(
-            self.center, "导出新 PDF", default, "PDF 文件 (*.pdf)")
+            self.center, t("导出新 PDF"), default, t("PDF 文件 (*.pdf)"))
         if not path:
             return False
         if self._active_path and os.path.abspath(path) == os.path.abspath(self._active_path):
-            QMessageBox.warning(self.center, "不能覆盖原文件",
-                                "请选择一个新文件名，原文件不会被修改。")
+            QMessageBox.warning(self.center, t("不能覆盖原文件"),
+                                t("请选择一个新文件名，原文件不会被修改。"))
             return False
         try:
             pages = model.export(path)
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self.center, "导出失败", str(exc))
+            QMessageBox.critical(self.center, t("导出失败"), str(exc))
             return False
-        self.files.add_result(path, "结果", f"已导出 · {pages} 页")
+        self.files.add_result(path, t("结果"), t('已导出 · {} 页').format(pages))
         if self._active_path:
             self._suppress_sidebar = True
             item = self.files._item_for(self._active_path)
@@ -1982,7 +1990,7 @@ class PageModule(Module):
             self._suppress_sidebar = False
         self._refresh_grid(select=[min(self._current_index(), model.count - 1)])
         ExportDoneDialog(path, pages, self.center).exec()
-        self._emit_status(f"已导出 {pages} 页：{os.path.basename(path)}")
+        self._emit_status(t('已导出 {} 页：{}').format(pages, os.path.basename(path)))
         self._sync_buttons()
         return True
 
@@ -2021,20 +2029,20 @@ class PageModule(Module):
             self.on_state_change()
 
     def _build_ribbon(self) -> None:
-        self.btn_add = RibbonButton("添加 PDF", "open")
-        self.btn_remove_layer = RibbonButton("移除", "remove")
-        self.btn_clear_doc = RibbonButton("清空", "clear")
-        self.btn_insert = RibbonButton("插入页面", "add")
-        self.btn_delete = RibbonButton("删除", "remove")
-        self.btn_copy = RibbonButton("复制", "copy")
-        self.btn_rotate_left = RibbonButton("旋转左", "rotate_left")
-        self.btn_rotate_right = RibbonButton("旋转右", "rotate_right")
-        self.btn_undo = RibbonButton("撤销", "undo")
-        self.btn_redo = RibbonButton("重做", "redo")
-        self.btn_select_all = RibbonButton("全选", "grid")
-        self.btn_clear_sel = RibbonButton("清除", "clear")
-        self.btn_select_range = RibbonButton("选择范围", "single")
-        self.btn_export = RibbonButton("导出新 PDF", "export", primary=True)
+        self.btn_add = RibbonButton(t("添加 PDF"), "open")
+        self.btn_remove_layer = RibbonButton(t("移除"), "remove")
+        self.btn_clear_doc = RibbonButton(t("清空"), "clear")
+        self.btn_insert = RibbonButton(t("插入页面"), "add")
+        self.btn_delete = RibbonButton(t("删除"), "remove")
+        self.btn_copy = RibbonButton(t("复制"), "copy")
+        self.btn_rotate_left = RibbonButton(t("旋转左"), "rotate_left")
+        self.btn_rotate_right = RibbonButton(t("旋转右"), "rotate_right")
+        self.btn_undo = RibbonButton(t("撤销"), "undo")
+        self.btn_redo = RibbonButton(t("重做"), "redo")
+        self.btn_select_all = RibbonButton(t("全选"), "grid")
+        self.btn_clear_sel = RibbonButton(t("清除"), "clear")
+        self.btn_select_range = RibbonButton(t("选择范围"), "single")
+        self.btn_export = RibbonButton(t("导出新 PDF"), "export", primary=True)
 
         self.btn_add.clicked.connect(self.add_files)
         self.btn_remove_layer.clicked.connect(self._remove_document_layer)
@@ -2053,16 +2061,16 @@ class PageModule(Module):
 
         self.set_band(RibbonBand(
             [
-                button_group("文件", [self.btn_add, self.btn_remove_layer,
+                button_group(t("文件"), [self.btn_add, self.btn_remove_layer,
                                       self.btn_clear_doc]),
-                button_group("页面", [self.btn_insert, self.btn_delete,
+                button_group(t("页面"), [self.btn_insert, self.btn_delete,
                                       self.btn_copy, self.btn_rotate_left,
                                       self.btn_rotate_right]),
-                button_group("编辑", [self.btn_undo, self.btn_redo,
+                button_group(t("编辑"), [self.btn_undo, self.btn_redo,
                                       self.btn_select_all, self.btn_clear_sel,
                                       self.btn_select_range]),
             ],
-            trailing=button_group("导出", [self.btn_export]),
+            trailing=button_group(t("导出"), [self.btn_export]),
         ))
 
     def _build_center(self) -> QWidget:
@@ -2077,15 +2085,13 @@ class PageModule(Module):
 
     def status_text(self) -> str:
         if self.model is None:
-            return "页面管理 · 0 个文档"
+            return t("页面管理 · 0 个文档")
         if self._view == "single":
             idx = self._current_index()
-            return (f"{os.path.basename(self._active_path or '')} · "
-                    f"第 {idx + 1} 页 / 共 {self.model.count} 页 · 适应窗口")
+            return (t('{} · 第 {} 页 / 共 {} 页 · 适应窗口').format(os.path.basename(self._active_path or ''), idx + 1, self.model.count))
         selected = len(self._selected_indices())
-        return (f"{os.path.basename(self._active_path or '')} · "
-                f"共 {self.model.count} 页"
-                + (f" · 已选 {selected} 页" if selected else ""))
+        return (t('{} · 共 {} 页').format(os.path.basename(self._active_path or ''), self.model.count)
+                + (t(' · 已选 {} 页').format(selected) if selected else ""))
 
     def add_files_from_paths(self, paths: list[str]) -> None:
         for path in paths:
@@ -2097,17 +2103,17 @@ class PageModule(Module):
 
     def print_hint(self) -> str:
         if not self._active_path:
-            return "打印（尚未打开 PDF）"
-        return f"打印：{os.path.basename(self._active_path)}"
+            return t("打印（尚未打开 PDF）")
+        return t('打印：{}').format(os.path.basename(self._active_path))
 
     def print_current(self) -> None:
         if not self._active_path:
-            QMessageBox.warning(self.center, "提示", "请先打开一个 PDF。")
+            QMessageBox.warning(self.center, t("提示"), t("请先打开一个 PDF。"))
             return
         # 页面整理结果需要先导出；打印源文件时给出明确提示。
         if self.model is not None and self.model.changed:
             QMessageBox.information(
-                self.center, "请先导出",
-                "当前页面整理结果尚未导出。请先导出新 PDF，再打印导出结果。")
+                self.center, t("请先导出"),
+                t("当前页面整理结果尚未导出。请先导出新 PDF，再打印导出结果。"))
             return
         super().print_current()

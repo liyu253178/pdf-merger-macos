@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtWidgets import QApplication   # noqa: E402
 
+from src.i18n import t                       # noqa: E402
 from src.ui.main_window import MainWindow    # noqa: E402
 from src.ui.theme import APP_STYLE           # noqa: E402
 
@@ -257,7 +258,8 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(True)
     app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_NAME)
+    # 显示名跟随界面语言；内部名保持不变（系统按它识别应用）
+    app.setApplicationDisplayName(t(APP_NAME))
     # Fusion 在 macOS 上对 QSS 的支持比原生风格更一致，配色也更好控制
     app.setStyle("Fusion")
     app.setStyleSheet(APP_STYLE)

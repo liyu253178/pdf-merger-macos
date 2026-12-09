@@ -31,6 +31,7 @@ from ..core.secure_export import DEFAULT_QUALITY, QUALITIES, export_secure, qual
 from ..core.watermark import (
     DEFAULT_ANGLE, DEFAULT_OPACITY, DEFAULT_TEXT, WatermarkConfig, Watermarker,
 )
+from ..i18n import t
 from .print_pdf import ask_printer, print_pdf, selected_pages
 from .ribbon import (
     RibbonBand, RibbonButton, button_group, control_row_group, form_group,
@@ -58,8 +59,8 @@ class Module:
 
     title: str = ""
     accept_images: bool = True
-    empty_hint: str = "尚未添加文件"
-    accept_filter: str = "支持的文件 (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)"
+    empty_hint: str = t("尚未添加文件")
+    accept_filter: str = t("支持的文件 (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.webp)")
     layer_show_index: bool = True
     layer_trailing: str = "drag"
     layer_source_note: str = ""
@@ -99,7 +100,7 @@ class Module:
 
         self.progress = QProgressBar()
         self.progress.setTextVisible(True)
-        self.progress.setFormat("就绪")
+        self.progress.setFormat(t("就绪"))
         self.progress.setVisible(False)
 
         self._preview_debounce = Debouncer(PREVIEW_DEBOUNCE_MS, self._render_preview)
@@ -124,7 +125,7 @@ class Module:
         head = QHBoxLayout(header)
         head.setContentsMargins(2, 0, 0, 0)
         head.setSpacing(2)
-        title = QLabel("图层")
+        title = QLabel(t("图层"))
         title.setObjectName("sideTitle")
         head.addWidget(title)
         head.addStretch(1)
@@ -132,13 +133,13 @@ class Module:
         self.btn_side_add.setObjectName("sideIconBtn")
         self.btn_side_add.setIcon(svg_icon("plus"))
         self.btn_side_add.setIconSize(QSize(14, 14))
-        self.btn_side_add.setToolTip("添加文件")
+        self.btn_side_add.setToolTip(t("添加文件"))
         self.btn_side_add.clicked.connect(self.add_files)
         self.btn_side_more = QToolButton()
         self.btn_side_more.setObjectName("sideIconBtn")
         self.btn_side_more.setIcon(svg_icon("more"))
         self.btn_side_more.setIconSize(QSize(14, 14))
-        self.btn_side_more.setToolTip("图层操作")
+        self.btn_side_more.setToolTip(t("图层操作"))
         self.btn_side_more.clicked.connect(self._show_layer_menu)
         head.addWidget(self.btn_side_add)
         head.addWidget(self.btn_side_more)
@@ -149,9 +150,9 @@ class Module:
 
     def _show_layer_menu(self) -> None:
         menu = QMenu(self.center)
-        act_add = menu.addAction("添加文件…")
-        act_remove = menu.addAction("移除选中图层")
-        act_clear = menu.addAction("清空图层")
+        act_add = menu.addAction(t("添加文件…"))
+        act_remove = menu.addAction(t("移除选中图层"))
+        act_clear = menu.addAction(t("清空图层"))
         act_add.triggered.connect(self.add_files)
         act_remove.triggered.connect(self.files.remove_selected)
         act_clear.triggered.connect(self.files.clear_all)
@@ -178,8 +179,8 @@ class Module:
             self.lbl_count.setText(self.empty_hint)
             return
         pages = self.files.total_pages()
-        suffix = f" · 共 {pages} 页" if pages else ""
-        self.lbl_count.setText(f"{count} 个图层{suffix}")
+        suffix = t(' · 共 {} 页').format(pages) if pages else ""
+        self.lbl_count.setText(t('{} 个图层{}').format(count, suffix))
 
     def _on_files_changed(self) -> None:
         self._update_count()
@@ -250,7 +251,7 @@ class Module:
         if mode == MODE_FILE:
             if self._focus_for_preview() is None:
                 self._set_preview_mode(MODE_EFFECT)
-                self._emit_status("请先双击左侧任一 PDF 图层，再切到文件预览。")
+                self._emit_status(t("请先双击左侧任一 PDF 图层，再切到文件预览。"))
                 return
         self._set_preview_mode(mode)
         self._schedule_preview()
@@ -294,11 +295,11 @@ class Module:
 
         path = self._focus_for_preview()
         if path is None:
-            self.preview.show_message("文件预览需要至少一个 PDF 图层")
+            self.preview.show_message(t("文件预览需要至少一个 PDF 图层"))
             return
         if not path.lower().endswith(".pdf"):
             self.preview.show_message(
-                f"「{os.path.basename(path)}」不是 PDF，无法文件预览"
+                t('「{}」不是 PDF，无法文件预览').format(os.path.basename(path))
             )
             self.preview.set_page_info("—")
             return
@@ -313,7 +314,7 @@ class Module:
         """
         index = max(self._page_index, 0)
         scale = self._render_scale()
-        self.preview.show_hint(f"正在读取 {os.path.basename(path)} …")
+        self.preview.show_hint(t('正在读取 {} …').format(os.path.basename(path)))
 
         def job(_progress):
             doc = open_pdf(path)
@@ -357,7 +358,7 @@ class Module:
             self._schedule_preview()
 
     def _on_preview_failed(self, message: str) -> None:
-        self.preview.show_hint(f"预览失败：{message}")
+        self.preview.show_hint(t('预览失败：{}').format(message))
 
     def _on_preview_ok(self, payload) -> None:
         # 结果可能与当前模式已经对不上（切换瞬间上一帧才跑完），
@@ -370,8 +371,7 @@ class Module:
             self.preview.set_page_info(f"{index + 1} / {count}")
             self.preview.show_png(
                 data,
-                f"文件预览 · {name} · 第 {index + 1}/{count} 页"
-                "　|　滚轮或 ← → 翻页，双击左侧图层可切换文件",
+                t('文件预览 · {} · 第 {}/{} 页\u3000|\u3000滚轮或 ← → 翻页，双击左侧图层可切换文件').format(name, index + 1, count),
                 page_pt=(page_w, page_h),
             )
             return
@@ -424,25 +424,24 @@ class Module:
     def _on_done(self, title: str, message: str, output_path: str,
                  results: list[str]) -> None:
         self.progress.setValue(100)
-        self.progress.setFormat("完成")
+        self.progress.setFormat(t("完成"))
         self._set_progress_state("success")
         QTimer.singleShot(1600, lambda: self.progress.setVisible(False))
         detail = message
         if output_path and os.path.exists(output_path):
-            detail += f"\n\n文件大小：{os.path.getsize(output_path) / 1024:.1f} KB"
+            detail += t('\n\n文件大小：{:.1f} KB').format(os.path.getsize(output_path) / 1024)
         loaded = self._load_results(results)
         if loaded:
-            detail += (f"\n\n已作为新图层插入到左侧列表最上方（{len(loaded)} 个），"
-                       "双击即可预览，原有图层保持不变。")
+            detail += (t('\n\n已作为新图层插入到左侧列表最上方（{} 个），双击即可预览，原有图层保持不变。').format(len(loaded)))
         self._emit_status(detail.split("\n")[0])
         QMessageBox.information(self.center, title, detail)
 
     def _on_failed(self, message: str) -> None:
         self.progress.setValue(0)
-        self.progress.setFormat("失败")
+        self.progress.setFormat(t("失败"))
         self._set_progress_state("error")
-        self._emit_status(f"出错：{message}")
-        QMessageBox.critical(self.center, "出错", message)
+        self._emit_status(t('出错：{}').format(message))
+        QMessageBox.critical(self.center, t("出错"), message)
 
     def _on_finished(self) -> None:
         self._worker = None
@@ -476,33 +475,33 @@ class Module:
     def print_hint(self) -> str:
         target = self._print_target()
         if target is None:
-            return "打印（还没有可打印的 PDF 图层）"
-        return f"打印：{os.path.basename(target)}\n先弹出系统打印对话框，确认后再输出"
+            return t("打印（还没有可打印的 PDF 图层）")
+        return t('打印：{}\n先弹出系统打印对话框，确认后再输出').format(os.path.basename(target))
 
     def print_current(self) -> None:
         """打印当前预览对象（无则用选中的/首个 PDF 图层）。"""
         if self._busy():
-            QMessageBox.information(self.center, "提示", "正在处理任务，请稍候再打印。")
+            QMessageBox.information(self.center, t("提示"), t("正在处理任务，请稍候再打印。"))
             return
         target = self._print_target()
         if target is None:
-            QMessageBox.warning(self.center, "提示", "请先添加或生成一个 PDF 图层。")
+            QMessageBox.warning(self.center, t("提示"), t("请先添加或生成一个 PDF 图层。"))
             return
         try:
             with open_pdf(target) as doc:
                 page_count = doc.page_count
         except ValueError as exc:
-            QMessageBox.critical(self.center, "无法打印", str(exc))
+            QMessageBox.critical(self.center, t("无法打印"), str(exc))
             return
 
         printer = ask_printer(self.center, target, page_count)
         if printer is None:
-            self._emit_status("已取消打印")
+            self._emit_status(t("已取消打印"))
             return
         pages = selected_pages(printer, page_count)
 
-        box = QProgressDialog("正在准备打印…", "", 0, len(pages), self.center)
-        box.setWindowTitle("打印")
+        box = QProgressDialog(t("正在准备打印…"), "", 0, len(pages), self.center)
+        box.setWindowTitle(t("打印"))
         box.setWindowModality(Qt.WindowModal)
         box.setCancelButton(None)
         box.setMinimumDuration(0)
@@ -510,7 +509,7 @@ class Module:
         box.setValue(0)
 
         def report(done: int, total: int) -> None:
-            box.setLabelText(f"正在输出第 {done}/{total} 页…")
+            box.setLabelText(t('正在输出第 {}/{} 页…').format(done, total))
             box.setValue(done)
             QApplication.processEvents()
 
@@ -519,31 +518,30 @@ class Module:
         except Exception as exc:  # noqa: BLE001 - 打印链路异常一律展示给用户
             box.close()
             box.deleteLater()
-            self._emit_status(f"打印失败：{exc}")
-            QMessageBox.critical(self.center, "打印失败", str(exc))
+            self._emit_status(t('打印失败：{}').format(exc))
+            QMessageBox.critical(self.center, t("打印失败"), str(exc))
             return
 
         box.close()
         box.deleteLater()
         self.progress.setValue(100)
-        self.progress.setFormat(f"已打印 {printed} 页")
-        self._emit_status(f"已发送 {printed} 页到打印机")
+        self.progress.setFormat(t('已打印 {} 页').format(printed))
+        self._emit_status(t('已发送 {} 页到打印机').format(printed))
         QMessageBox.information(
-            self.center, "打印",
-            f"已发送 {printed} 页到打印队列：\n{os.path.basename(target)}\n\n"
-            "页码范围与份数以打印对话框中的设置为准。",
+            self.center, t("打印"),
+            t('已发送 {} 页到打印队列：\n{}\n\n页码范围与份数以打印对话框中的设置为准。').format(printed, os.path.basename(target)),
         )
 
     # ---------- 文件选择 ----------
 
     def add_files(self) -> None:
         files, _ = QFileDialog.getOpenFileNames(
-            self.center, "选择文件", "", self.accept_filter
+            self.center, t("选择文件"), "", self.accept_filter
         )
         if files:
             added = self.files.add_paths(files)
             if added < len(files):
-                self._emit_status(f"已添加 {added} 个，其余为重复或不支持的格式")
+                self._emit_status(t('已添加 {} 个，其余为重复或不支持的格式').format(added))
 
 
 # --------------------------------------------------------------------------- #
@@ -551,9 +549,9 @@ class Module:
 # --------------------------------------------------------------------------- #
 
 class MergeModule(Module):
-    title = "PDF 合并"
+    title = t("PDF 合并")
     accept_images = True
-    empty_hint = "尚未添加文件"
+    empty_hint = t("尚未添加文件")
 
     def __init__(self, status):
         super().__init__(status)
@@ -568,20 +566,20 @@ class MergeModule(Module):
 
     def _build_ribbon(self) -> None:
         self.cmb_paper = ChoiceField("", PAPER_SIZES, "A4")
-        self.cmb_orientation = ChoiceField("", ["纵向", "横向"], "纵向")
+        self.cmb_orientation = ChoiceField("", [t("纵向"), t("横向")], t("纵向"))
 
         self.spin_rows = Stepper(1, 8, 3)
         self.spin_cols = Stepper(1, 8, 2)
 
-        self.lbl_per_page = QLabel("6 份")
+        self.lbl_per_page = QLabel(t("6 份"))
         self.lbl_per_page.setProperty("ribbonField", "true")
         self.lbl_per_page.setAlignment(Qt.AlignCenter)
         self.lbl_per_page.setMinimumWidth(42)
 
-        self.btn_add = RibbonButton("添加文件", "open")
-        self.btn_remove = RibbonButton("移除", "remove")
-        self.btn_clear = RibbonButton("清空", "clear")
-        self.btn_merge = RibbonButton("开始合并并导出", "layout", primary=True)
+        self.btn_add = RibbonButton(t("添加文件"), "open")
+        self.btn_remove = RibbonButton(t("移除"), "remove")
+        self.btn_clear = RibbonButton(t("清空"), "clear")
+        self.btn_merge = RibbonButton(t("开始合并并导出"), "layout", primary=True)
 
         self.btn_add.clicked.connect(self.add_files)
         self.btn_remove.clicked.connect(self.files.remove_selected)
@@ -590,14 +588,14 @@ class MergeModule(Module):
 
         self.set_band(RibbonBand(
             [
-                button_group("文件", [self.btn_add, self.btn_remove, self.btn_clear]),
-                stack_group("版面", [("纸张", self.cmb_paper),
-                                     ("方向", self.cmb_orientation)]),
-                stack_group("拼版", [("行数", self.spin_rows),
-                                     ("列数", self.spin_cols),
-                                     ("每页", self.lbl_per_page)]),
+                button_group(t("文件"), [self.btn_add, self.btn_remove, self.btn_clear]),
+                stack_group(t("版面"), [(t("纸张"), self.cmb_paper),
+                                     (t("方向"), self.cmb_orientation)]),
+                stack_group(t("拼版"), [(t("行数"), self.spin_rows),
+                                     (t("列数"), self.spin_cols),
+                                     (t("每页"), self.lbl_per_page)]),
             ],
-            trailing=button_group("输出", [self.btn_merge]),
+            trailing=button_group(t("输出"), [self.btn_merge]),
         ))
 
     def _connect(self) -> None:
@@ -621,9 +619,9 @@ class MergeModule(Module):
 
         self._empty = EmptyState(
             "merge",
-            "添加 PDF 或图片，开始拼版",
-            "支持 PDF、图片、多页文件；原文件不会被修改。",
-            "添加文件",
+            t("添加 PDF 或图片，开始拼版"),
+            t("支持 PDF、图片、多页文件；原文件不会被修改。"),
+            t("添加文件"),
         )
         self._empty.setMinimumSize(520, 320)
         self._empty.subtitle.setMinimumWidth(360)
@@ -658,10 +656,10 @@ class MergeModule(Module):
         icon = QLabel()
         icon.setPixmap(svg_icon("merge").pixmap(QSize(30, 30)))
         icon.setAlignment(Qt.AlignCenter)
-        title = QLabel("尚未添加文件")
+        title = QLabel(t("尚未添加文件"))
         title.setObjectName("sideEmptyTitle")
         title.setAlignment(Qt.AlignCenter)
-        sub = QLabel("点上方「添加文件」导入")
+        sub = QLabel(t("点上方「添加文件」导入"))
         sub.setObjectName("sideEmptySub")
         sub.setAlignment(Qt.AlignCenter)
         ev.addWidget(icon)
@@ -686,7 +684,7 @@ class MergeModule(Module):
 
     def _update_per_page(self) -> None:
         per = self.spin_rows.value() * self.spin_cols.value()
-        self.lbl_per_page.setText(f"{per} 份")
+        self.lbl_per_page.setText(t('{} 份').format(per))
         self._update_summary()
 
     def _update_summary(self) -> None:
@@ -697,17 +695,14 @@ class MergeModule(Module):
         out_pages = (total + per - 1) // per if total else 0
         if total:
             self.preview.set_header_note(
-                f"{self.spin_rows.value()} 行 × {self.spin_cols.value()} 列 · "
-                f"共输出 {out_pages} 页"
+                t('{} 行 × {} 列 · 共输出 {} 页').format(self.spin_rows.value(), self.spin_cols.value(), out_pages)
             )
             self.preview.set_footer_chip(
-                f"{self.cmb_paper.currentText()} {self.cmb_orientation.currentText()} · "
-                f"{self.spin_rows.value()} 行 × {self.spin_cols.value()} 列 · "
-                f"每页 {per} 份 · 共 {total} 页 → {out_pages} 页"
+                t('{} {} · {} 行 × {} 列 · 每页 {} 份 · 共 {} 页 → {} 页').format(self.cmb_paper.currentText(), self.cmb_orientation.currentText(), self.spin_rows.value(), self.spin_cols.value(), per, total, out_pages)
             )
         else:
             self.preview.set_header_note(
-                f"{self.spin_rows.value()} 行 × {self.spin_cols.value()} 列 · 尚无内容"
+                t('{} 行 × {} 列 · 尚无内容').format(self.spin_rows.value(), self.spin_cols.value())
             )
             self.preview.set_footer_chip("")
 
@@ -725,7 +720,9 @@ class MergeModule(Module):
         return PDFMerger(
             rows=self.spin_rows.value(),
             cols=self.spin_cols.value(),
-            orientation=self.cmb_orientation.currentText(),
+            # 下拉里是显示文案，core 只认内部值（纵向/横向），在这里换回来
+            orientation="横向" if self.cmb_orientation.currentText() == t("横向")
+            else "纵向",
             paper=self.cmb_paper.currentText(),
         )
 
@@ -734,11 +731,11 @@ class MergeModule(Module):
     def _render_effect_preview(self) -> None:
         paths = self.files.paths()
         if not paths:
-            self.preview.show_message("预览将显示在这里")
+            self.preview.show_message(t("预览将显示在这里"))
             return
         merger = self._merger()
         scale = self._render_scale()
-        self.preview.show_hint("正在生成预览…")
+        self.preview.show_hint(t("正在生成预览…"))
 
         def job(_progress):
             doc = merger.build_preview(paths)
@@ -762,11 +759,11 @@ class MergeModule(Module):
     def merge(self) -> None:
         paths = self.files.paths()
         if not paths:
-            QMessageBox.warning(self.center, "提示", "请先添加要合并的文件。")
+            QMessageBox.warning(self.center, t("提示"), t("请先添加要合并的文件。"))
             return
 
         output, _ = QFileDialog.getSaveFileName(
-            self.center, "导出合并后的 PDF", "合并结果.pdf", "PDF 文件 (*.pdf)"
+            self.center, t("导出合并后的 PDF"), t("合并结果.pdf"), t("PDF 文件 (*.pdf)")
         )
         if not output:
             return
@@ -774,7 +771,7 @@ class MergeModule(Module):
             output += ".pdf"
 
         merger = self._merger()
-        self.progress.setFormat("正在排版…")
+        self.progress.setFormat(t("正在排版…"))
 
         def job(progress):
             doc = merger.build(paths, progress=progress)
@@ -784,17 +781,17 @@ class MergeModule(Module):
             finally:
                 doc.close()
 
-        self._run_task(job, "合并完成", self._merge_report, output,
+        self._run_task(job, t("合并完成"), self._merge_report, output,
                        results=lambda _payload: [output])
 
     def _merge_report(self, payload) -> str:
         pages, failures = payload
-        message = f"已导出 {pages} 页。\n\n保存位置：{self._last_output}"
+        message = t('已导出 {} 页。\n\n保存位置：{}').format(pages, self._last_output)
         if failures:
             # 不静默吞掉：哪一页没排进去必须让用户看到
             shown = "\n".join(failures[:8])
-            more = f"\n…另有 {len(failures) - 8} 项" if len(failures) > 8 else ""
-            message += f"\n\n⚠ 有 {len(failures)} 页未能处理：\n{shown}{more}"
+            more = t('\n…另有 {} 项').format(len(failures) - 8) if len(failures) > 8 else ""
+            message += t('\n\n⚠ 有 {} 页未能处理：\n{}{}').format(len(failures), shown, more)
         return message
 
 
@@ -803,13 +800,13 @@ class MergeModule(Module):
 # --------------------------------------------------------------------------- #
 
 class WatermarkModule(Module):
-    title = "PDF 水印"
+    title = t("PDF 水印")
     accept_images = False
-    empty_hint = "尚未添加 PDF"
-    accept_filter = "PDF 文件 (*.pdf)"
+    empty_hint = t("尚未添加 PDF")
+    accept_filter = t("PDF 文件 (*.pdf)")
     layer_show_index = False
     layer_trailing = "eye"
-    layer_source_note = "原件"
+    layer_source_note = t("原件")
 
     def __init__(self, status):
         self._fonts = discover_fonts()
@@ -820,17 +817,17 @@ class WatermarkModule(Module):
         self._connect()
         self._sync_buttons()
         if not self._fonts:
-            self._emit_status("警告：未找到可用的中文字体，水印中文可能无法显示。")
+            self._emit_status(t("警告：未找到可用的中文字体，水印中文可能无法显示。"))
         self._preview_debounce.trigger()
 
     # ---------- Ribbon ----------
 
     def _build_ribbon(self) -> None:
         self.edit_line1 = QLineEdit(DEFAULT_TEXT)
-        self.edit_line1.setPlaceholderText("例如：机密文件 请勿外传")
+        self.edit_line1.setPlaceholderText(t("例如：机密文件 请勿外传"))
         self.edit_line1.setFixedWidth(134)
         self.edit_line2 = QLineEdit("")
-        self.edit_line2.setPlaceholderText("例如：张三 · 2026-09-21")
+        self.edit_line2.setPlaceholderText(t("例如：张三 · 2026-09-21"))
         self.edit_line2.setFixedWidth(134)
 
         self.cmb_font = QComboBox()
@@ -849,7 +846,7 @@ class WatermarkModule(Module):
 
         self.btn_color = ColorChip()
         self.btn_color.setFixedSize(72, 20)
-        self.btn_color.setToolTip("点击选择水印颜色")
+        self.btn_color.setToolTip(t("点击选择水印颜色"))
         self.btn_color.setCursor(Qt.PointingHandCursor)
         self.btn_color.setAlignment(Qt.AlignCenter)
 
@@ -883,8 +880,8 @@ class WatermarkModule(Module):
         self.spin_rows.setValue(3)
         self.spin_rows.setFixedWidth(70)
 
-        self.edit_pages = QLineEdit("全部")
-        self.edit_pages.setPlaceholderText("全部，或 1-3,5")
+        self.edit_pages = QLineEdit(t("全部"))
+        self.edit_pages.setPlaceholderText(t("全部，或 1-3,5"))
         self.edit_pages.setFixedWidth(84)
 
         self.cmb_quality = QComboBox()
@@ -904,25 +901,25 @@ class WatermarkModule(Module):
                      for i in range(self.cmb_quality.count()))
         self.cmb_quality.setFixedWidth(widest + 36)      # 下拉箭头 + 左右内边距
         self.cmb_quality.setToolTip(
-            "保密输出的画质档位：\n"
+            t("保密输出的画质档位：\n"
             "· 标准 200dpi —— 体积最小，适合只看个大概\n"
             "· 高清 300dpi —— JPEG，照片/扫描件推荐\n"
             "· 无损 300dpi —— PNG 直出，文字线条最锐利\n"
             "  （内容为照片且单页超过 4 MB 时该页自动改用 JPEG）\n"
             "· 超清 400dpi —— 需要再放大看细节时用\n"
-            "拼版后的小字建议不低于 300 dpi。"
+            "拼版后的小字建议不低于 300 dpi。")
         )
 
-        self.btn_add = RibbonButton("添加 PDF", "add")
-        self.btn_remove = RibbonButton("移除", "remove")
-        self.btn_clear = RibbonButton("清空", "clear")
-        self.btn_apply = RibbonButton("应用水印并导出", "stamp", primary=True)
-        self.btn_secure = RibbonButton("保密输出", "shield")
+        self.btn_add = RibbonButton(t("添加 PDF"), "add")
+        self.btn_remove = RibbonButton(t("移除"), "remove")
+        self.btn_clear = RibbonButton(t("清空"), "clear")
+        self.btn_apply = RibbonButton(t("应用水印并导出"), "stamp", primary=True)
+        self.btn_secure = RibbonButton(t("保密输出"), "shield")
         self.btn_secure.setToolTip(
-            "加水印 → 逐页转成图片 → 按原顺序合回 PDF：\n"
+            t("加水印 → 逐页转成图片 → 按原顺序合回 PDF：\n"
             "成品只保留图片，文本层、注释、表单、链接与元信息全部移除。\n"
             "（文件会变大，文字不再可搜索）\n"
-            "画质由右侧「清晰度」档位决定，建议 300 dpi 及以上。"
+            "画质由右侧「清晰度」档位决定，建议 300 dpi 及以上。")
         )
 
         self.btn_add.clicked.connect(self.add_files)
@@ -934,24 +931,24 @@ class WatermarkModule(Module):
 
         self.set_band(RibbonBand(
             [
-                button_group("图层", [self.btn_add, self.btn_remove, self.btn_clear]),
-                form_group("水印文字", [("第一行", self.edit_line1),
-                                        ("第二行", self.edit_line2)]),
-                form_group("字体样式", [("字体", self.cmb_font),
-                                        ("字号", self.spin_size),
-                                        ("颜色", self.btn_color)]),
-                form_group("角度与透明", [("角度", row_widget(self.slider_angle,
+                button_group(t("图层"), [self.btn_add, self.btn_remove, self.btn_clear]),
+                form_group(t("水印文字"), [(t("第一行"), self.edit_line1),
+                                        (t("第二行"), self.edit_line2)]),
+                form_group(t("字体样式"), [(t("字体"), self.cmb_font),
+                                        (t("字号"), self.spin_size),
+                                        (t("颜色"), self.btn_color)]),
+                form_group(t("角度与透明"), [(t("角度"), row_widget(self.slider_angle,
                                                               self.spin_angle)),
-                                          ("不透明度", row_widget(self.slider_opacity,
+                                          (t("不透明度"), row_widget(self.slider_opacity,
                                                                   self.lbl_opacity))]),
-                form_group("平铺与范围", [("横向", self.spin_cols),
-                                          ("纵向", self.spin_rows),
-                                          ("应用页", self.edit_pages)]),
+                form_group(t("平铺与范围"), [(t("横向平铺"), self.spin_cols),
+                                          (t("纵向平铺"), self.spin_rows),
+                                          (t("应用页"), self.edit_pages)]),
             ],
-            trailing=control_row_group("导出", [
+            trailing=control_row_group(t("导出"), [
                 self.btn_apply,
                 self.btn_secure,
-                ("清晰度", self.cmb_quality),
+                (t("清晰度"), self.cmb_quality),
             ]),
         ))
         self._refresh_color()
@@ -989,7 +986,7 @@ class WatermarkModule(Module):
 
     def pick_color(self) -> None:
         r, g, b = (int(c * 255) for c in self._color)
-        chosen = QColorDialog.getColor(QColor(r, g, b), self.center, "选择水印颜色")
+        chosen = QColorDialog.getColor(QColor(r, g, b), self.center, t("选择水印颜色"))
         if chosen.isValid():
             self._color = (chosen.redF(), chosen.greenF(), chosen.blueF())
             self._refresh_color()
@@ -1028,7 +1025,7 @@ class WatermarkModule(Module):
             font=font,
             tile_cols=self.spin_cols.value(),
             tile_rows=self.spin_rows.value(),
-            pages=self.edit_pages.text().strip() or "全部",
+            pages=self.edit_pages.text().strip() or t("全部"),
         )
 
     # ---------- 预览 ----------
@@ -1053,14 +1050,12 @@ class WatermarkModule(Module):
         cfg = self._config()
         font_name = cfg.resolved_font().name if cfg.font is None else cfg.font.name
         if self._preview_source:
-            base = f"底图：{os.path.basename(self._preview_source)} 第 1 页"
+            base = t('底图：{} 第 1 页').format(os.path.basename(self._preview_source))
         else:
-            base = "底图：空白页示意（添加 PDF 后可看真实效果）"
+            base = t("底图：空白页示意（添加 PDF 后可看真实效果）")
         self.preview.show_png(
             data,
-            f"{font_name} · {cfg.font_size:.0f}pt · {cfg.angle:g}° · "
-            f"不透明度 {cfg.opacity * 100:.0f}% · 平铺 {cfg.tile_cols}×{cfg.tile_rows}"
-            f"　|　{base}",
+            t('{} · {:.0f}pt · {:g}° · 不透明度 {:.0f}% · 平铺 {}×{}\u3000|\u3000{}').format(font_name, cfg.font_size, cfg.angle, cfg.opacity * 100, cfg.tile_cols, cfg.tile_rows, base),
             page_pt=(page_w, page_h),
         )
 
@@ -1069,10 +1064,10 @@ class WatermarkModule(Module):
     def _validated_paths(self) -> list[str] | None:
         paths = self.files.paths()
         if not paths:
-            QMessageBox.warning(self.center, "提示", "请先添加要加印水印的 PDF。")
+            QMessageBox.warning(self.center, t("提示"), t("请先添加要加印水印的 PDF。"))
             return None
         if not self._config().lines():
-            QMessageBox.warning(self.center, "提示", "水印文字不能为空。")
+            QMessageBox.warning(self.center, t("提示"), t("水印文字不能为空。"))
             return None
         return paths
 
@@ -1080,11 +1075,11 @@ class WatermarkModule(Module):
                      title: str) -> tuple[str, bool] | None:
         """选输出目标。返回 (路径或目录, 是否多文件模式)，取消则返回 None。"""
         if len(paths) > 1:
-            directory = QFileDialog.getExistingDirectory(self.center, "选择导出目录")
+            directory = QFileDialog.getExistingDirectory(self.center, t("选择导出目录"))
             return (directory, True) if directory else None
 
         target, _ = QFileDialog.getSaveFileName(
-            self.center, title, _stem(paths[0]) + suffix, "PDF 文件 (*.pdf)"
+            self.center, title, _stem(paths[0]) + suffix, t("PDF 文件 (*.pdf)")
         )
         if not target:
             return None
@@ -1097,7 +1092,7 @@ class WatermarkModule(Module):
         paths = self._validated_paths()
         if paths is None:
             return
-        picked = self._pick_target(paths, "_水印.pdf", "导出带水印的 PDF")
+        picked = self._pick_target(paths, t("_水印.pdf"), t("导出带水印的 PDF"))
         if picked is None:
             return
         target, multi = picked
@@ -1107,7 +1102,7 @@ class WatermarkModule(Module):
         def job(progress):
             outputs = []
             for index, path in enumerate(paths):
-                out_path = (os.path.join(target, f"{_stem(path)}_水印.pdf")
+                out_path = (os.path.join(target, t('{}_水印.pdf').format(_stem(path)))
                             if multi else target)
 
                 def per_page(done, total, text, _i=index):
@@ -1120,8 +1115,8 @@ class WatermarkModule(Module):
                 outputs.append(out_path)
             return outputs
 
-        self.progress.setFormat("正在加印…")
-        self._run_task(job, "水印完成", self._watermark_report,
+        self.progress.setFormat(t("正在加印…"))
+        self._run_task(job, t("水印完成"), self._watermark_report,
                        results=lambda outputs: outputs)
 
     def secure_export(self) -> None:
@@ -1133,7 +1128,7 @@ class WatermarkModule(Module):
         paths = self._validated_paths()
         if paths is None:
             return
-        picked = self._pick_target(paths, "_保密.pdf", "导出保密 PDF")
+        picked = self._pick_target(paths, t("_保密.pdf"), t("导出保密 PDF"))
         if picked is None:
             return
         target, multi = picked
@@ -1144,7 +1139,7 @@ class WatermarkModule(Module):
         def job(progress):
             results = []
             for index, path in enumerate(paths):
-                out_path = (os.path.join(target, f"{_stem(path)}_保密.pdf")
+                out_path = (os.path.join(target, t('{}_保密.pdf').format(_stem(path)))
                             if multi else target)
 
                 def sub(done, total, text, _i=index):
@@ -1157,8 +1152,8 @@ class WatermarkModule(Module):
                 )))
             return results
 
-        self.progress.setFormat("正在准备…")
-        self._run_task(job, "保密输出完成", self._secure_report,
+        self.progress.setFormat(t("正在准备…"))
+        self._run_task(job, t("保密输出完成"), self._secure_report,
                        results=lambda results: [path for path, _info in results])
 
     def _watermark_report(self, outputs: list[str]) -> str:
@@ -1166,8 +1161,8 @@ class WatermarkModule(Module):
         for path in outputs:
             size = os.path.getsize(path) / 1024 if os.path.exists(path) else 0
             lines.append(f"{os.path.basename(path)}（{size:.1f} KB）")
-        return ("已导出：\n" + "\n".join(lines)
-                + "\n\n提示：中文字体已自动子集化，不会把整份字体塞进 PDF。")
+        return (t("已导出：\n") + "\n".join(lines)
+                + t("\n\n提示：中文字体已自动子集化，不会把整份字体塞进 PDF。"))
 
     def _secure_report(self, results: list[tuple[str, dict]]) -> str:
         quality = quality_by_key(self.cmb_quality.currentData() or DEFAULT_QUALITY)
@@ -1177,18 +1172,16 @@ class WatermarkModule(Module):
             pages += info["pages"]
             total_kb += kb
             fell_back += len(info.get("jpeg_pages") or ())
-            lines.append(f"{os.path.basename(path)}（{info['pages']} 页，{kb:.1f} KB）")
+            lines.append(t('{}（{} 页，{:.1f} KB）').format(os.path.basename(path), info['pages'], kb))
         message = (
-            f"已输出 {len(results)} 个文件，共 {pages} 页，合计 {total_kb:.1f} KB\n"
-            f"画质：{quality.describe()}　|　临时文件已清理，原文件未被改动\n\n"
+            t('已输出 {} 个文件，共 {} 页，合计 {:.1f} KB\n画质：{}\u3000|\u3000临时文件已清理，原文件未被改动\n\n').format(len(results), pages, total_kb, quality.describe())
             + "\n".join(lines)
-            + "\n\n成品只保留图片：先加水印，再逐页转成图片，最后按原顺序合回 PDF —— "
+            + t("\n\n成品只保留图片：先加水印，再逐页转成图片，最后按原顺序合回 PDF —— "
               "文本层、注释对象、表单域、超链接与元信息均已移除，"
-              "内容不可检索、不可复制。"
+              "内容不可检索、不可复制。")
         )
         if fell_back:
             message += (
-                f"\n\n注：有 {fell_back} 页内容为照片/扫描型，PNG 会过大，"
-                "这些页已自动改用 JPEG（其余页仍为无损）。"
+                t('\n\n注：有 {} 页内容为照片/扫描型，PNG 会过大，这些页已自动改用 JPEG（其余页仍为无损）。').format(fell_back)
             )
         return message
